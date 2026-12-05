@@ -75,9 +75,6 @@ export const TIME_ZONES = [
   'Pacific/Auckland',
   'UTC',
 ];
-export function eventValue(e: any) {
-  return e.currentTarget.dataset;
-}
 export function backTo(tab = 'inspiration') {
   if (getCurrentPages().length > 1) wx.navigateBack();
   else wx.switchTab({ url: `/pages/${tab}/index` });

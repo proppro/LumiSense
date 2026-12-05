@@ -18,8 +18,7 @@ const style = styleArg as StyleId,
   config = seedreamConfig(style, c, 1234, size),
   reference = await prepareProviderReference(photo.normalized, config.reference),
   started = Date.now();
-const referenceMime = config.reference === 'blackboard-3x4-v7' ? 'image/png' : 'image/jpeg';
-const result = await provider.generate(`data:${referenceMime};base64,` + reference.toString('base64'), config);
+const result = await provider.generate('data:image/jpeg;base64,' + reference.toString('base64'), config);
 const generated = await provider.download(result),
   output = await finishPainting(photo.normalized, generated, followsPhoto(config), config.promptVersion, config.outputTreatment),
   folder = resolve('.local/capability', new Date().toISOString().replaceAll(':', '-'));

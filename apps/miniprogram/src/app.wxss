@@ -12,7 +12,6 @@ image{display:block}
 .hero{flex:none;margin:0;position:relative;z-index:1;animation:rise .6s var(--ease) both}
 .hero-title{font-size:var(--hero-size,34px);line-height:1.22;font-weight:800;letter-spacing:1.5px;white-space:pre-line;color:var(--ink)}
 .hero-subtitle{font-size:14px;line-height:1.6;letter-spacing:1px;color:var(--ink-2);margin-top:6px}
-.gradient-text{background:var(--aurora);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 /* 马克笔色块：和首页「入画」一样，压在字的下半截；颜色跟着画风（tint-* 类）走 */
 .mark{position:relative;display:inline-block;z-index:0}
 .mark::before{content:'';position:absolute;left:-.07em;right:-.03em;bottom:.1em;height:.44em;border-radius:.1em .26em .14em .3em;background:var(--mark-color,var(--mark));transform:rotate(-1.2deg);transform-origin:0 50%;z-index:-1}

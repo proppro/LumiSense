@@ -6,7 +6,7 @@ LumiSense is a WeChat Mini Program for turning everyday photos into AI-generated
 
 ## Features
 
-- Browse style samples in the Inspiration page, including watercolor, line art, crayon journals, chalk drawings, and oil painting.
+- Browse all 16 style samples in the Inspiration page, including watercolor, line art, crayon journals, chalk drawings, and oil painting.
 - Upload a photo and follow the generation progress. An instant-camera print and a paper airplane animate as the artwork develops.
 - Browse a private gallery by date, flip through a day's creations, and save artwork to your device or export it to share.
 
@@ -31,6 +31,8 @@ The API starts on port 3000 and runs database migrations automatically. Local de
 Copy [.env.example](.env.example) to `.env` in the repository root. Fill in `ARK_API_KEY` with your Volcengine Ark API key, set `GENERATION_ENABLED=true`, and restart the API and worker. You can browse the style samples and preview the interface before adding a key.
 
 Keep the API key, WeChat AppSecret, and payment credentials in the server environment. On a real device, use your own Mini Program AppID and set `MINI_API_BASE_URL` to the HTTPS API domain registered with WeChat. Rebuild the Mini Program after changing its API address. Production uses PostgreSQL, private S3-compatible storage, and a separate worker, with `APP_ENV=production`, `EMBEDDED_WORKER=false`, `DEV_AUTH_ENABLED=false`, and `MINI_DEV_AUTH=false`.
+
+Builds use the checked-in Mini Program artwork; no design exports are required. Historical style drafts are not shipped. A failed legacy job that needs a new provider request uses the current style version; existing published works are not changed.
 
 ## Repository layout
 

@@ -1,14 +1,15 @@
 import { build, context } from 'esbuild';
-import { readdir, mkdir, copyFile, readFile, writeFile, rm, stat } from 'node:fs/promises';
+import { readdir, mkdir, copyFile, readFile, rm, stat } from 'node:fs/promises';
 import { join, resolve, relative } from 'node:path';
 import 'dotenv/config';
 import { validateMiniTemplates } from './validate-wxml.mjs';
 import { miniProgramRoot } from './devtools-project.mjs';
 const src = 'apps/miniprogram/src',
   out = 'dist/miniprogram';
-// The homepage now draws on Canvas. Keep these legacy/preview fixtures in
-// source for browser checks, but do not ship them to WeChat devices.
-const previewOnly = new Set(['assets/cover-cutout.png', 'assets/cover.jpg', 'assets/photo.jpg']);
+const app = JSON.parse(await readFile(join(src, 'app.json'), 'utf8'));
+const watch = process.argv.includes('--watch');
+if (process.env.APP_ENV === 'production' && process.env.MINI_DEV_AUTH !== 'false')
+  throw new Error('Production mini build requires MINI_DEV_AUTH=false');
 const project = JSON.parse(await readFile('project.config.json', 'utf8'));
 if (miniProgramRoot(process.cwd(), project) !== resolve(out))
   throw new Error('project.config.json must point miniprogramRoot to dist/miniprogram/');
@@ -23,27 +24,22 @@ async function walk(dir) {
 }
 const files = await walk(src);
 await validateMiniTemplates(src);
-await mkdir(out, { recursive: true });
-// Remove copies left by an earlier build as well as excluding new copies.
-for (const file of previewOnly) await rm(join(out, file), { force: true });
-for (const file of files.filter(
-  (f) => !f.endsWith('.ts') && !previewOnly.has(relative(src, f).replaceAll('\\', '/')),
-)) {
-  const dest = join(out, file.slice(src.length + 1));
+// Validate page files before replacing a previous build.
+for (const page of app.pages)
+  for (const ext of ['ts', 'json', 'wxml', 'wxss']) await readFile(join(src, page + '.' + ext));
+if (!watch) await rm(out, { recursive: true, force: true });
+for (const file of files.filter((file) => !file.endsWith('.ts'))) {
+  const dest = join(out, relative(src, file));
   await mkdir(join(dest, '..'), { recursive: true });
-  if (file.endsWith('.wxss')) {
-    let text = await readFile(file, 'utf8');
-    if (text.includes("url('/assets/paper.jpg')")) {
-      const paper = await readFile(join(src, 'assets/paper.jpg'));
-      text = text.replaceAll(
-        "url('/assets/paper.jpg')",
-        `url('data:image/jpeg;base64,${paper.toString('base64')}')`,
-      );
-    }
-    await writeFile(dest, text);
-  } else await copyFile(file, dest);
+  await copyFile(file, dest);
 }
-const entryPoints = files.filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'));
+// Helper modules are bundled into app, page and component entry points.
+const entryPoints = [
+  join(src, 'app.ts'),
+  ...app.pages.map((page) => join(src, page + '.ts')),
+  ...Object.values(app.usingComponents ?? {}).map((component) => join(src, component.replace(/^\//, '') + '.ts')),
+  ...(app.tabBar?.custom ? [join(src, 'custom-tab-bar/index.ts')] : []),
+];
 async function checkPackageSize() {
   const sizes = await Promise.all(
     (await walk(out)).map(async (file) => ({ file: relative(out, file), bytes: (await stat(file)).size })),
@@ -86,15 +82,9 @@ const options = {
     },
   ],
 };
-if (process.env.APP_ENV === 'production' && process.env.MINI_DEV_AUTH !== 'false')
-  throw new Error('Production mini build requires MINI_DEV_AUTH=false');
-if (process.argv.includes('--watch')) {
+if (watch) {
   const ctx = await context(options);
   await ctx.watch();
   console.log('Watching TypeScript. Rebuild after WXML/WXSS changes.');
 } else await build(options);
-// Structural checks catch missing pages/components independently of a WeChat installation.
-const app = JSON.parse(await readFile(join(src, 'app.json'), 'utf8'));
-for (const p of app.pages)
-  for (const ext of ['ts', 'json', 'wxml', 'wxss']) await readFile(join(src, p + '.' + ext));
 console.log('Mini program ready: dist/miniprogram');

@@ -4,51 +4,53 @@ import type { Config } from '../../../runtime/src/config.js';
 import type { StyleId } from '../../../contracts/src/index.js';
 import { ProviderError, downloadImage, type ImageProvider, type ProviderResult } from '../core.js';
 
-/**
- * Volcengine Ark · Seedream image generation for every style. One request per work:
- * image 1 is the user's photo; fixed-frame styles append their style references.
- * Prompt text (and the optional reference) live in packages/providers/src/seedream/<style>/.
- */
+/** Seedream sends the source photo first, followed by bundled style references. */
+export type ProviderReferenceMode = 'portrait-3x4' | 'gentle-sign-stencil' | 'comic-angel-photo' | 'source-photo';
+export type OutputTreatment = 'red-masthead-source-insets-v1';
 interface SeedreamStyleSpec {
-  dir: string;
+  version: string;
+  promptVersion?: string;
   references?: string[];
-  /** Poster styles keep a fixed frame, defaulting to 3:4. */
   poster: boolean;
   posterSize?: string;
+  ratio?: string;
+  reference?: ProviderReferenceMode;
+  outputTreatment?: OutputTreatment;
 }
 export const SEEDREAM_STYLES: Record<StyleId, SeedreamStyleSpec> = {
-  watercolor: { dir: 'watercolor', poster: false },
-  lineart: { dir: 'lineart', poster: false },
-  collage: { dir: 'collage', references: ['style.jpg'], poster: true },
-  doodle: { dir: 'doodle', references: ['style_street.jpg'], poster: true },
-  blackboard: { dir: 'blackboard', references: ['style.png'], poster: true },
-  crayon: { dir: 'crayon', references: ['style.jpg'], poster: false },
-  oilpaint: { dir: 'oilpaint', references: ['style.jpg'], poster: true },
-  tag: { dir: 'tag/review-v6', references: ['style.jpg'], poster: true },
-  tile: { dir: 'tile/v6', references: ['style.jpg'], poster: true },
-  newspaper: { dir: 'newspaper/v3', references: ['style.jpg'], poster: true },
-  'gentle-sign': { dir: 'gentle-sign/v13', poster: true },
-  'comic-angel': { dir: 'comic-angel/v16-5', references: ['wing-reference.jpg'], poster: true, posterSize: '1728x2304' },
-  'red-masthead': { dir: 'red-masthead/v2', references: ['layout.jpg'], poster: true, posterSize: '1664x2496' },
-  'sketch-diary': { dir: 'sketch-diary/v6-1', references: ['style-004.jpg', 'style-001.jpg', 'style-002.jpg'], poster: true },
-  'sugar-rush': { dir: 'sugar-rush/v5', references: ['layout.jpg', 'optics.jpg'], poster: true },
-  'geometric-storybook': { dir: 'geometric-storybook/v7', references: ['style.jpg'], poster: true },
+  watercolor: { version: '1', poster: false },
+  lineart: { version: '1', poster: false },
+  collage: { version: '1', references: ['style.jpg'], poster: true },
+  doodle: { version: '1', references: ['style_street.jpg'], poster: true, reference: 'portrait-3x4' },
+  blackboard: { version: '21', promptVersion: 'blackboard-v21', references: ['style.png'], poster: true },
+  crayon: { version: '7', promptVersion: 'crayon-v7', references: ['style.jpg'], poster: false },
+  oilpaint: { version: '9', promptVersion: 'oilpaint-v9', references: ['style.jpg'], poster: true },
+  tag: { version: '6', promptVersion: 'tag-v6', references: ['style.jpg'], poster: true },
+  tile: { version: '6', promptVersion: 'tile-v6', references: ['style.jpg'], poster: true },
+  newspaper: { version: '3', promptVersion: 'newspaper-v3', references: ['style.jpg'], poster: true },
+  'gentle-sign': { version: '13', promptVersion: 'gentle-sign-v13', poster: true, reference: 'gentle-sign-stencil' },
+  'comic-angel': { version: '16.5', promptVersion: 'comic-angel-v16-5', references: ['wing-reference.jpg'], poster: true, posterSize: '1728x2304', reference: 'comic-angel-photo' },
+  'red-masthead': { version: '2.1', promptVersion: 'red-masthead-v2', references: ['layout.jpg'], poster: true, posterSize: '1664x2496', ratio: '2:3', reference: 'source-photo', outputTreatment: 'red-masthead-source-insets-v1' },
+  'sugar-rush': { version: '5', promptVersion: 'sugar-rush-v5', references: ['layout.jpg', 'optics.jpg'], poster: true, reference: 'source-photo' },
+  'sketch-diary': { version: '6.13', promptVersion: 'sketch-diary-v6-13', references: ['style-004.jpg', 'style-002.jpg'], poster: true, reference: 'source-photo' },
+  'geometric-storybook': { version: '7', promptVersion: 'geometric-storybook-v7', references: ['style.jpg'], poster: true, reference: 'source-photo' },
 };
+export const styleVersion = (style: StyleId) => SEEDREAM_STYLES[style].version;
+export const styleSupportedRatios = (style: StyleId) => [SEEDREAM_STYLES[style].ratio ?? '3:4'];
+
 export type SeedreamStyle = StyleId;
 export interface SeedreamConfig {
   provider: 'seedream';
   model: string;
   style: SeedreamStyle;
-  /** WIDTHxHEIGHT: fixed for posters, otherwise the 2K preset closest to the photo's shape. */
+  /** WIDTHxHEIGHT: fixed for posters, otherwise the closest 2K preset. */
   size: string;
-  /** Doodle crops/pads; legacy blackboard v7 uses a guide. V8/v21 send the original photo. */
-  reference?: 'portrait-3x4' | 'blackboard-3x4-v7' | 'gentle-sign-3x4' | 'gentle-sign-stencil' | 'comic-angel-photo' | 'source-photo';
-  /** Saved jobs retain their version's prompt and references on retry. */
-  promptVersion?: 'blackboard-v7' | 'blackboard-v8' | 'blackboard-v21' | 'crayon-v7' | 'oilpaint-v9' | 'tag-v6' | 'tile-v1' | 'tile-v2' | 'tile-v3' | 'tile-v4' | 'tile-v5' | 'tile-v6' | 'newspaper-v3' | 'gentle-sign-v4' | 'gentle-sign-v13' | 'comic-angel-v15' | 'comic-angel-v16-5' | 'red-masthead-v2' | 'sugar-rush-v5' | 'sketch-diary-v6-1' | 'sketch-diary-v6-2' | 'sketch-diary-v6-3' | 'sketch-diary-v6-4' | 'sketch-diary-v6-5' | 'sketch-diary-v6-6' | 'sketch-diary-v6-7' | 'sketch-diary-v6-8' | 'sketch-diary-v6-9' | 'sketch-diary-v6-10' | 'sketch-diary-v6-11' | 'sketch-diary-v6-12' | 'sketch-diary-v6-13' | 'sketch-diary-v6-14' | 'geometric-storybook-v7';
+  reference?: ProviderReferenceMode;
+  promptVersion?: string;
   /** Kept for job bookkeeping only; Seedream does not take a seed for image-to-image. */
   seed: number;
-  /** Local-only composition version; never sent to the image provider. Retries keep this value. */
-  outputTreatment?: 'red-masthead-source-insets-v1';
+  /** Local composition only; never sent to the image provider. */
+  outputTreatment?: OutputTreatment;
   response_format: 'url';
   watermark: false;
 }
@@ -86,100 +88,41 @@ export function isPosterStyle(style: unknown) {
 }
 export function seedreamConfig(
   style: SeedreamStyle,
-  c: Config,
+  c: Pick<Config, 'seedreamModel'>,
   seed: number,
   photo?: { width?: unknown; height?: unknown },
 ): SeedreamConfig {
+  const { poster, posterSize, reference, promptVersion, outputTreatment } = SEEDREAM_STYLES[style];
   return {
     provider: 'seedream',
     model: c.seedreamModel,
     style,
-    size: isPosterStyle(style)
-      ? (SEEDREAM_STYLES[style].posterSize ?? POSTER_SIZE)
-      : nearestSize(photo?.width, photo?.height),
-    ...(style === 'doodle' ? { reference: 'portrait-3x4' as const } : {}),
-    ...(style === 'blackboard'
-      ? { promptVersion: 'blackboard-v21' as const }
-      : {}),
-    ...(style === 'crayon' ? { promptVersion: 'crayon-v7' as const } : {}),
-    ...(style === 'oilpaint' ? { promptVersion: 'oilpaint-v9' as const } : {}),
-    ...(style === 'tag' ? { promptVersion: 'tag-v6' as const } : {}),
-    ...(style === 'tile' ? { promptVersion: 'tile-v6' as const } : {}),
-    ...(style === 'newspaper' ? { promptVersion: 'newspaper-v3' as const } : {}),
-    ...(style === 'gentle-sign'
-      ? { reference: 'gentle-sign-stencil' as const, promptVersion: 'gentle-sign-v13' as const }
-      : {}),
-    ...(style === 'comic-angel'
-      ? { reference: 'comic-angel-photo' as const, promptVersion: 'comic-angel-v16-5' as const }
-      : {}),
-    ...(style === 'red-masthead'
-      ? { reference: 'source-photo' as const, promptVersion: 'red-masthead-v2' as const, outputTreatment: 'red-masthead-source-insets-v1' as const }
-      : {}),
-    ...(style === 'sketch-diary'
-      ? { reference: 'source-photo' as const, promptVersion: 'sketch-diary-v6-13' as const }
-      : {}),
-    ...(style === 'sugar-rush'
-      ? { reference: 'source-photo' as const, promptVersion: 'sugar-rush-v5' as const }
-      : {}),
-    ...(style === 'geometric-storybook'
-      ? { reference: 'source-photo' as const, promptVersion: 'geometric-storybook-v7' as const }
-      : {}),
+    size: poster ? posterSize ?? POSTER_SIZE : nearestSize(photo?.width, photo?.height),
+    ...(reference ? { reference } : {}),
+    ...(promptVersion ? { promptVersion } : {}),
+    ...(outputTreatment ? { outputTreatment } : {}),
     seed,
     response_format: 'url',
     watermark: false,
   };
 }
 
-const assetCache = new Map<string, Promise<{ prompt: string; references: string[] }>>();
-/** Prompt (+ optional style reference) from packages/providers/src/seedream/<style>/, read once per process. */
-export function seedreamAssets(style: SeedreamStyle, promptVersion?: SeedreamConfig['promptVersion']) {
-  const key = `${style}:${promptVersion || 'legacy'}`;
-  let cached = assetCache.get(key);
+const assetCache = new Map<SeedreamStyle, Promise<{ prompt: string; references: string[] }>>();
+/** Load the final style prompt and ordered references once per process. */
+export function seedreamAssets(style: SeedreamStyle, _promptVersion?: string) {
+  let cached = assetCache.get(style);
   if (!cached) {
-    const s = style === 'blackboard' && !promptVersion
-      ? { dir: 'blackboard/legacy-v2', references: ['style-1.png', 'style-2.png', 'style-3.png'] }
-      : style === 'blackboard' && promptVersion === 'blackboard-v7'
-        ? { dir: 'blackboard/legacy-v7', references: ['style-02.png', 'style-04.png'] }
-        : style === 'blackboard' && promptVersion === 'blackboard-v8'
-          ? { dir: 'blackboard/legacy-v8', references: [] }
-        : style === 'tag' && promptVersion === 'tag-v6'
-          ? { dir: 'tag/review-v6', references: ['style.jpg'] }
-        : style === 'geometric-storybook' && promptVersion === 'geometric-storybook-v7'
-          ? { dir: 'geometric-storybook/v7', references: ['style.jpg'] }
-        : style === 'gentle-sign' && (!promptVersion || promptVersion === 'gentle-sign-v4')
-          ? { dir: 'gentle-sign/v4', references: ['style.jpg'] }
-        : style === 'tile' && (promptVersion === 'tile-v1' || promptVersion === 'tile-v2' || promptVersion === 'tile-v3' || promptVersion === 'tile-v4' || promptVersion === 'tile-v5' || promptVersion === 'tile-v6')
-          ? { dir: 'tile/' + promptVersion.slice('tile-'.length), references: ['style.jpg'] }
-        : style === 'comic-angel' && promptVersion !== 'comic-angel-v16-5'
-          ? { dir: 'comic-angel/v15', references: ['wing-reference.jpg'] }
-        : SEEDREAM_STYLES[style],
-      dir = resolve('packages/providers/src/seedream', s.dir);
-    const promptFile = style === 'sketch-diary' && promptVersion && /^sketch-diary-v6-(?:[2-9]|1[0-4])$/.test(promptVersion)
-      ? `prompt-${promptVersion.slice('sketch-diary-'.length)}.txt`
-      : 'prompt.txt';
-    const referenceFiles = s.references ?? [];
-    const references = style === 'sketch-diary' && promptVersion === 'sketch-diary-v6-14'
-      ? ['style-details-v6-14.jpg', 'style-002.jpg']
-      : style === 'sketch-diary' && (promptVersion === 'sketch-diary-v6-12' || promptVersion === 'sketch-diary-v6-13')
-      ? ['style-004.jpg', 'style-002.jpg']
-      : style === 'sketch-diary' && promptVersion === 'sketch-diary-v6-8'
-        ? ['style-004.jpg', 'lettering-v6-7.jpg']
-        : style === 'sketch-diary' && (promptVersion === 'sketch-diary-v6-7' || promptVersion === 'sketch-diary-v6-9' || promptVersion === 'sketch-diary-v6-10' || promptVersion === 'sketch-diary-v6-11')
-          ? referenceFiles.map(file => file === 'style-001.jpg' ? 'lettering-v6-7.jpg' : file)
-          : referenceFiles;
+    const dir = resolve('packages/providers/src/seedream', style);
     cached = Promise.all([
-      readFile(resolve(dir, promptFile), 'utf8'),
-      Promise.all(references.map(async (file) => {
+      readFile(resolve(dir, 'prompt.txt'), 'utf8'),
+      Promise.all((SEEDREAM_STYLES[style].references ?? []).map(async (file) => {
         const image = await readFile(resolve(dir, file));
         const mime = file.endsWith('.png') ? 'image/png' : 'image/jpeg';
-        return `data:${mime};base64,` + image.toString('base64');
+        return 'data:' + mime + ';base64,' + image.toString('base64');
       })),
-    ]).then(([prompt, references]) => ({
-      prompt: prompt.trim(),
-      references,
-    }));
-    cached.catch(() => assetCache.delete(key));
-    assetCache.set(key, cached);
+    ]).then(([prompt, references]) => ({ prompt: prompt.trim(), references }));
+    cached.catch(() => assetCache.delete(style));
+    assetCache.set(style, cached);
   }
   return cached;
 }

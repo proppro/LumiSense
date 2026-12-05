@@ -10,7 +10,7 @@ import { createApp } from '../apps/api/src/app.js';
 import { Worker } from '../apps/worker/src/processor.js';
 import { ProviderError, type ImageProvider } from '../packages/providers/src/core.js';
 import { nearestSize } from '../packages/providers/src/seedream/index.js';
-import { normalizePhoto, compose, finishPainting } from '../packages/image-pipeline/src/index.js';
+import { normalizePhoto, finishPainting } from '../packages/image-pipeline/src/index.js';
 import { id } from '../packages/domain/src/index.js';
 let db: Database,
   ctx: Awaited<ReturnType<typeof createApp>>,
@@ -270,21 +270,6 @@ describe('image safety and deterministic layout', () => {
       .png()
       .toBuffer();
     await expect(normalizePhoto(tiny)).rejects.toThrow(/分辨率/);
-  });
-  it('preserves a portrait photograph in a contain slot and creates distinct exports', async () => {
-    const portrait = await sharp({ create: { width: 400, height: 800, channels: 3, background: '#FF0000' } })
-        .jpeg()
-        .toBuffer(),
-      blue = await fixtureProvider.download({ imageUrl: '' });
-    const r = await compose(portrait, blue);
-    const pixels = await sharp(r.composite).raw().toBuffer({ resolveWithObject: true });
-    const pixel = (x: number, y: number) => [
-      ...pixels.data.subarray((y * pixels.info.width + x) * 3, (y * pixels.info.width + x) * 3 + 3),
-    ];
-    expect(pixel(768, 500)[0]).toBeGreaterThan(240);
-    expect(pixel(768, 1500)[2]).toBeGreaterThan(pixel(768, 1500)[0]);
-    expect(pixel(75, 500)[0]).toBeGreaterThan(230);
-    expect(r.composite.equals(r.painting)).toBe(false);
   });
   it('asks for the preset closest to the photo and trims the painting to the exact photo ratio', async () => {
     expect(nearestSize(3000, 4000)).toBe('1728x2304');

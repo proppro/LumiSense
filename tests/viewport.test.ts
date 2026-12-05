@@ -2,31 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { computeViewport } from '../packages/contracts/src/viewport.js';
 import { miniHarness } from './helpers/mini.js';
-import sharp from 'sharp';
 
 describe('fixed portrait viewport', () => {
-  it('ships a genuine transparent collage instead of a rectangular screenshot', async () => {
-    const image = sharp('apps/miniprogram/src/assets/cover-cutout.png');
-    const metadata = await image.metadata();
-    expect(metadata.hasAlpha).toBe(true);
-    expect(computeViewport({ windowWidth: 390, windowHeight: 844 }).coverAspect).toBeCloseTo(
-      metadata.width! / metadata.height!,
-      3,
-    );
-    const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    let transparent = 0;
-    for (let n = 3; n < data.length; n += info.channels) if (data[n] === 0) transparent++;
-    expect(transparent / (info.width * info.height)).toBeGreaterThan(0.12);
-    let lastPaperRow = -1;
-    for (let y = 0; y < info.height; y++)
-      for (let x = 0; x < info.width; x++)
-        if (data[(y * info.width + x) * info.channels + 3] > 220) lastPaperRow = y;
-    // The old generated paper label reached the final row and was clipped flat.
-    expect(info.height - 1 - lastPaperRow).toBeGreaterThanOrEqual(12);
-    // 首页改成了 Canvas 2D 动画（pages/cover/art），不再引用拼贴图；素材本身的检查保留。
+  it('renders the current homepage on a 2D canvas without the old cover assets', async () => {
     const template = await readFile('apps/miniprogram/src/pages/cover/index.wxml', 'utf8');
-    expect(template).toContain('<canvas type="2d"');
-    expect(template).not.toContain('cover.jpg');
+    expect(template).toContain('<canvas type="2d" id="home-hero"');
+    expect(template).not.toMatch(/cover\.jpg|cover-cutout\.png/);
   });
   it.each([
     { width: 320, height: 568, status: 20, bottom: 0 },
@@ -77,20 +58,6 @@ describe('fixed portrait viewport', () => {
     expect(v.navHeight).toBe(44);
     expect(v.navRight).toBe(96);
     expect(v.frameStyle).not.toContain('NaN');
-  });
-  it('keeps portrait composition on tall inner screens and two columns on wide short screens', () => {
-    const make = (width: number, height: number) =>
-      computeViewport({
-        windowWidth: width,
-        windowHeight: height,
-        statusBarHeight: 24,
-        safeArea: { bottom: height - 24 },
-      });
-    expect(make(768, 1024).coverWide).toBe(false);
-    expect(make(717, 781).coverWide).toBe(true);
-    expect(make(940, 665).coverWide).toBe(true);
-    expect(make(599, 700).coverWide).toBe(false);
-    expect(make(601, 700).coverWide).toBe(true);
   });
   it('handles excluded system areas, missing safe areas and taller navigation capsules', () => {
     const included = computeViewport(

@@ -15,6 +15,8 @@ import { AppError, id, requestHash } from '../../../../packages/domain/src/index
 import {
   createGenerationConfig,
   isSeedreamConfig,
+  isCurrentGenerationConfig,
+  styleVersion,
   isSeedreamStyle,
   refreshGenerationConfig,
   validGenerationConfig,
@@ -202,9 +204,11 @@ export class JobService {
           ).rows[0]?.id
         : null;
       const seed = mode.parentId ? original!.seed : randomInt(1, 2147483647);
-      // A plain retry keeps its original request, including the output frame.
+      // Keep a recoverable paid result; only a fresh request can adopt a new style.
       const size = (await tx.query('SELECT width,height FROM assets WHERE id=$1', [normalized])).rows[0];
-      const gen = parent
+      const upgradeLegacy = parent && !reusable && !reusableLocator &&
+        validGenerationConfig(original!.generation_config) && !isCurrentGenerationConfig(original!.generation_config);
+      const gen = parent && !upgradeLegacy
         ? { ...original!.generation_config, seed }
         : original && isSeedreamConfig(original.generation_config)
           ? refreshGenerationConfig(original.generation_config, seed, size)
@@ -228,14 +232,16 @@ export class JobService {
             owner,
             sourceId,
             normalized,
-            original?.generation_config?.reference === gen.reference ? referenceId || null : null,
+            !upgradeLegacy && original?.generation_config?.reference === gen.reference ? referenceId || null : null,
             reusable || null,
             parent?.id || null,
             mode.workId || null,
             style,
-            parent ? original!.style_version : style === 'blackboard' ? '21' : style === 'crayon' ? '7' : style === 'oilpaint' ? '9' : style === 'tag' ? '6' : style === 'tile' ? '6' : style === 'newspaper' ? '3' : style === 'gentle-sign' ? '13' : style === 'comic-angel' ? '16.5' : style === 'red-masthead' ? '2.1' : style === 'sugar-rush' ? '5' : style === 'sketch-diary' ? '6.13' : style === 'geometric-storybook' ? '7' : original?.style_version || '1',
+            parent && !upgradeLegacy ? original!.style_version : styleVersion(style),
             original?.template_version || 'photo-art-v1',
-            parent ? original!.prompt_version : gen.promptVersion || original?.prompt_version || `${style}-v1`,
+            parent && !upgradeLegacy
+              ? original!.prompt_version
+              : gen.promptVersion || (!upgradeLegacy && original?.prompt_version) || `${style}-v1`,
             gen.model,
             seed,
             JSON.stringify(gen),

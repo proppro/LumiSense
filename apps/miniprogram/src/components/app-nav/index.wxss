@@ -16,6 +16,5 @@
 .nav-title{font-size:17px;font-weight:700;letter-spacing:1px;color:var(--ink,#161616);white-space:nowrap}
 .nav-title.centered{position:absolute;left:calc(50% - 10px);top:50%;transform:translate(-50%,-50%)}
 
-.cover-nav{max-width:var(--cover-width,480px);padding-left:var(--cover-pad-x,20px)}
 .plain-nav .nav-back-circle{background:transparent;box-shadow:none}
 .plain-nav .nav-back .icon{width:21px;height:21px}

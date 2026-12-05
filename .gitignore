@@ -3,7 +3,6 @@ dist/
 .local/
 .pnpm-store/
 coverage/
-scripts/.preview-entry.ts
 .env
 .env.*
 !.env.example

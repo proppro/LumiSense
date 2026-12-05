@@ -5,7 +5,7 @@ import {
   SeedreamProvider,
   isPosterStyle,
   isSeedreamStyle,
-  nearestSize,
+  SEEDREAM_STYLES,
   seedreamConfig,
   type SeedreamConfig,
 } from './seedream/index.js';
@@ -13,6 +13,7 @@ import {
 /** Every style generates through Volcengine Ark · Seedream. */
 export type AnyGenerationConfig = SeedreamConfig;
 export { isSeedreamStyle, isPosterStyle };
+export { styleVersion, styleSupportedRatios } from './seedream/index.js';
 export function isSeedreamConfig(config: any): config is SeedreamConfig {
   return config?.provider === 'seedream';
 }
@@ -30,22 +31,14 @@ export function refreshGenerationConfig(
   seed: number,
   size?: { width?: unknown; height?: unknown },
 ): AnyGenerationConfig {
-  // An explicit new variation uses the approved version; a failed-job retry is kept by Jobs.create.
-  if (config.style === 'blackboard') {
-    const { reference, ...current } = config;
-    return { ...current, seed, size: '1728x2304', promptVersion: 'blackboard-v21' };
-  }
-  if (config.style === 'tile') return { ...config, seed, promptVersion: 'tile-v6' };
-  if (config.style === 'gentle-sign')
-    return { ...config, seed, size: '1728x2304', reference: 'gentle-sign-stencil', promptVersion: 'gentle-sign-v13' };
-  if (config.style === 'comic-angel')
-    return { ...config, seed, size: '1728x2304', reference: 'comic-angel-photo', promptVersion: 'comic-angel-v16-5' };
-  if (config.style === 'red-masthead')
-    return { ...config, seed, size: '1664x2496', reference: 'source-photo', promptVersion: 'red-masthead-v2', outputTreatment: 'red-masthead-source-insets-v1' };
-  if (config.style === 'sketch-diary')
-    return { ...config, seed, promptVersion: 'sketch-diary-v6-13' };
-  if (isPosterStyle(config.style)) return { ...config, seed };
-  return { ...config, seed, size: nearestSize(size?.width, size?.height) };
+  return {
+    ...seedreamConfig(config.style, { seedreamModel: config.model }, seed, size),
+    response_format: config.response_format,
+    watermark: config.watermark,
+  };
+}
+export function isCurrentGenerationConfig(config: AnyGenerationConfig) {
+  return isSeedreamStyle(config.style) && config.promptVersion === SEEDREAM_STYLES[config.style].promptVersion;
 }
 export function validGenerationConfig(config: any) {
   return (
@@ -57,8 +50,6 @@ export function validGenerationConfig(config: any) {
 }
 /** Works keep the photo's own shape unless their style is a fixed-format poster. */
 export function followsPhoto(config: any) {
-  // Saved comic-angel retries retain their original frame; only V16.5 uses the reviewed 3:4 canvas.
-  if (config?.style === 'comic-angel') return config.promptVersion !== 'comic-angel-v16-5';
   return !isPosterStyle(config?.style);
 }
 /** Default worker provider. */

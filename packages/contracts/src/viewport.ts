@@ -29,24 +29,6 @@ export function computeViewport(w: WindowMetrics, menu?: CapsuleMetrics, tabbed 
   const contentWidth = Math.min(width, 480);
   const gap = short ? 6 : compact ? 8 : 12;
   const hero = bounded(contentWidth * 0.09, 25, short ? 28 : compact ? 32 : 38);
-  // Budget the decorative cover alongside native text, so aspectFit does not
-  // accumulate empty bands inside an arbitrarily tall flex box.
-  // A tall inner screen can keep the reference's portrait composition;
-  // a short, wide inner screen uses two columns without a narrow art column.
-  const coverWide = width >= 600 && pageHeight / width < 1.1;
-  const coverWidth = Math.min(width, width >= 600 ? 680 : 480);
-  const coverCompact = pageHeight < 650;
-  const coverPad = coverCompact ? 8 : 14;
-  const coverGap = coverCompact ? 6 : 10;
-  const coverButton = coverCompact ? 44 : 56;
-  const coverSubtitle = short ? 0 : coverCompact ? 22 : 29;
-  const coverFooter = coverButton + (short ? 0 : coverCompact ? 22 : 26);
-  const artRatio = 670 / 854;
-  const coverTitle = bounded(
-    (pageHeight - coverWidth / artRatio - coverFooter - coverSubtitle - coverPad * 2 - coverGap * 2) / 2.16,
-    short ? 25 : coverCompact ? 28 : 44,
-    coverCompact ? 32 : 54,
-  );
   const style = [
     '--page-height:' + pageHeight + 'px',
     '--window-height:' + height + 'px',
@@ -54,13 +36,6 @@ export function computeViewport(w: WindowMetrics, menu?: CapsuleMetrics, tabbed 
     '--gap:' + gap + 'px',
     '--pad-x:' + bounded(contentWidth * 0.055, 16, 26) + 'px',
     '--hero-size:' + hero + 'px',
-    '--cover-title:' + Math.round(coverTitle) + 'px',
-    '--cover-width:' + (coverWide ? Math.min(width, 920) : coverWidth) + 'px',
-    '--cover-pad-x:' + (width >= 600 ? 26 : bounded(contentWidth * 0.055, 16, 26)) + 'px',
-    '--cover-wide-title:' + Math.round(bounded(width * 0.058, 34, 56)) + 'px',
-    '--cover-button:' + coverButton + 'px',
-    '--cover-pad:' + coverPad + 'px',
-    '--cover-gap:' + coverGap + 'px',
     '--rpx:' + width / 750 + 'px',
   ].join(';');
   return {
@@ -73,9 +48,6 @@ export function computeViewport(w: WindowMetrics, menu?: CapsuleMetrics, tabbed 
     compact,
     short,
     ultra,
-    coverWide,
-    coverCompact,
-    coverAspect: artRatio,
     groupPageSize: pageHeight < 600 ? 1 : 2,
     datePageSize: ultra ? 3 : short ? 6 : 9,
     navTop: top,

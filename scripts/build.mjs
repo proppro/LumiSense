@@ -1,6 +1,5 @@
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-execFileSync(process.execPath, ['scripts/assets.mjs'], { stdio: 'inherit' });
 await build({
   entryPoints: ['apps/api/src/server.ts', 'apps/worker/src/main.ts'],
   outdir: 'dist/server',

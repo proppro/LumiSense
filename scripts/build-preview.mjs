@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { validateMiniTemplates } from './validate-wxml.mjs';
 import { deviceProfiles } from './device-profiles.mjs';
@@ -61,11 +61,10 @@ await writeFile('dist/preview/runtime.js',
   'window.__preview.localImages=' + JSON.stringify(localImages) + ';\n' +
   await readFile('scripts/preview-runtime.js', 'utf8'));
 const imports = ['app', ...pages, ...components]
-  .map((p) => `import '../apps/miniprogram/src/${p}.ts';`)
+  .map((p) => `import './apps/miniprogram/src/${p}.ts';`)
   .join('\n');
-await writeFile('scripts/.preview-entry.ts', imports);
 await build({
-  entryPoints: ['scripts/.preview-entry.ts'],
+  stdin: { contents: imports, resolveDir: process.cwd() },
   outfile: 'dist/preview/pages.js',
   bundle: true,
   platform: 'browser',

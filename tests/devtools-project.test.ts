@@ -19,6 +19,10 @@ describe('native WeChat project entry', () => {
     expect(config.compileType).toBe('miniprogram');
     const app = JSON.parse(await readFile(join(mini, 'app.json'), 'utf8'));
     expect(app.pages).toHaveLength(8);
+    for (const file of ['app.js', 'custom-tab-bar/lens.wxs', ...['js', 'json', 'wxml', 'wxss'].map((extension) => 'custom-tab-bar/index.' + extension)])
+      await expect(access(join(mini, file))).resolves.toBeUndefined();
+    for (const helper of ['services/client.js', 'stores/state.js', 'pages/cover/art/hero.js', 'pages/generating/spring-motion.js'])
+      await expect(access(join(mini, helper))).rejects.toMatchObject({ code: 'ENOENT' });
     for (const page of app.pages)
       for (const extension of ['js', 'json', 'wxml', 'wxss'])
         await expect(access(join(mini, page + '.' + extension))).resolves.toBeUndefined();

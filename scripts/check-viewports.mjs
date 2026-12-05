@@ -5,8 +5,6 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { deviceProfiles } from './device-profiles.mjs';
-import sharp from 'sharp';
-import { createHash } from 'node:crypto';
 
 let playwright;
 try {
@@ -28,31 +26,6 @@ const browserPath =
   ].find(existsSync);
 const output = resolve(process.env.LUMI_CHECK_OUTPUT || '.local/viewport-check');
 await mkdir(output, { recursive: true });
-const coverBuffer = await readFile('apps/miniprogram/src/assets/cover-cutout.png');
-const { data: coverPixels, info: coverInfo } = await sharp(coverBuffer)
-  .ensureAlpha()
-  .raw()
-  .toBuffer({ resolveWithObject: true });
-const coverBounds = { left: coverInfo.width, top: coverInfo.height, right: 0, bottom: 0 };
-for (let y = 0; y < coverInfo.height; y++)
-  for (let x = 0; x < coverInfo.width; x++) {
-    if (coverPixels[(y * coverInfo.width + x) * coverInfo.channels + 3] < 48) continue;
-    coverBounds.left = Math.min(coverBounds.left, x);
-    coverBounds.top = Math.min(coverBounds.top, y);
-    coverBounds.right = Math.max(coverBounds.right, x + 1);
-    coverBounds.bottom = Math.max(coverBounds.bottom, y + 1);
-  }
-const coverAsset = {
-  width: coverInfo.width,
-  height: coverInfo.height,
-  bounds: coverBounds,
-  bottomMargin: coverInfo.height - coverBounds.bottom,
-  sha256: createHash('sha256').update(coverBuffer).digest('hex'),
-};
-if (coverAsset.bottomMargin < 12)
-  throw Error(
-    'Cover paper label reaches the canvas bottom; repair the illustration before running layout checks.',
-  );
 const work = {
   id: 'layout-work',
   styleId: 'watercolor',
@@ -61,9 +34,9 @@ const work = {
   createdAt: '2026-10-13T00:00:00Z',
   sourceAssetId: 'layout-source',
   preferredExportVariant: 'composite',
-  compositeUrl: '/assets/cover.jpg',
+  compositeUrl: '/assets/watercolor.jpg',
   paintingUrl: '/assets/watercolor.jpg',
-  thumbnailUrl: '/assets/cover.jpg',
+  thumbnailUrl: '/assets/watercolor.jpg',
 };
 const groups = Array.from({ length: 31 }, (_, i) => ({
   dateKey: '2026-10-' + String(31 - i).padStart(2, '0'),
@@ -127,14 +100,14 @@ function fixture(path) {
       id: 'layout-job',
       status: 'failed',
       styleId: 'watercolor',
-      sourceUrl: '/assets/photo.jpg',
+      sourceUrl: '/assets/watercolor.jpg',
       sourceAssetId: 'layout-source',
       preferredExportVariant: 'composite',
       error: { message: '连接未完成，请重试。', retryable: true },
     };
   if (path.endsWith('/generations')) return null;
   if (path.includes('/assets/'))
-    return { id: 'layout-source', state: 'ready', previewUrl: '/assets/photo.jpg' };
+    return { id: 'layout-source', state: 'ready', previewUrl: '/assets/watercolor.jpg' };
   return null;
 }
 const server = createServer(async (req, res) => {
@@ -149,10 +122,6 @@ const server = createServer(async (req, res) => {
       const name = path.slice(8);
       if (
         ![
-          'cover-cutout.png',
-          'cover.jpg',
-          'paper.jpg',
-          'photo.jpg',
           'lineart.jpg',
           'watercolor.jpg',
           'collage.jpg',
@@ -170,6 +139,10 @@ const server = createServer(async (req, res) => {
           'sketch-diary.jpg',
           'geometric-storybook.jpg',
           'logo.png',
+          'spring-camera.jpg',
+          'spring-trail.jpg',
+          'spring-plane.png',
+          'spring-leaf.png',
         ].includes(name)
       )
         throw Error('asset');
@@ -270,6 +243,7 @@ try {
       await page.waitForTimeout(80);
       if (['crayon-style', 'oilpaint-style', 'tag-style', 'tile-style', 'newspaper-style', 'gentle-sign-style', 'comic-angel-style', 'red-masthead-style', 'sugar-rush-style', 'sketch-diary-style', 'geometric-storybook-style'].includes(name))
         await page.locator(`.style-tile[data-style="${name.replace('-style', '')}"]`).scrollIntoViewIfNeeded();
+      if (route === 'pages/cover/index') await page.locator('.home-in').waitFor();
       if (name === 'cover-start') {
         await page.locator('.home-cta').click();
         await page.waitForFunction(() => window.getCurrentPages().at(-1).route === 'pages/inspiration/index');
@@ -290,7 +264,7 @@ try {
         if (name === 'create-error')
           p.setData({ error: '网络连接未完成，请稍后重试或更换照片。', state: 'uploadFailed' });
         if (name === 'create-settings') p.setData({ viewPart: 'settings' });
-        if (name === 'create-ready' || name === 'tag-ready' || name === 'geometric-storybook-ready') p.setData({ state: 'ready', preview: '/assets/photo.jpg' });
+        if (name === 'create-ready' || name === 'tag-ready' || name === 'geometric-storybook-ready') p.setData({ state: 'ready', preview: '/assets/watercolor.jpg' });
         if (name === 'style-sheet' || name === 'tag-sheet' || name === 'geometric-storybook-sheet') p.openStyle();
         if (name === 'privacy-sheet') p.setData({ privacyRequested: true });
         if (name === 'date-sheet') await p.openDate();
@@ -337,9 +311,9 @@ try {
         imageReady = false;
       }
       const geometry = await page.evaluate(
-        ({ asset, imageReady, imageFailureStable }) => {
+        ({ imageReady, imageFailureStable }) => {
           const root = document.querySelector('.phone-content'),
-            pageRoot = document.querySelector('#page-root .page');
+            pageRoot = document.querySelector('#page-root .page, #page-root .home');
           const r = root.getBoundingClientRect(),
             main = pageRoot.getBoundingClientRect();
           const issues = [];
@@ -397,47 +371,16 @@ try {
             if (tile.top < Math.max(r.top, clip.top) - 1 || tile.bottom > Math.min(r.bottom, clip.bottom, tab?.top ?? r.bottom) + 1)
               issues.push({ problem: 'last style card is clipped at end of style list' });
           }
-          let coverDensity;
-          if (pageRoot.classList.contains('cover')) {
-            const visual = pageRoot.querySelector('.cover-visual').getBoundingClientRect();
-            const art = pageRoot.querySelector('.cover-visual img');
-            const a = art.getBoundingClientRect();
-            const scale = Math.min(a.width / art.naturalWidth, a.height / art.naturalHeight);
-            const paintedHeight = art.naturalHeight * scale,
-              paintedWidth = art.naturalWidth * scale;
-            const emptyBand = Math.max(0, visual.height - paintedHeight);
-            const emptySides = Math.max(0, visual.width - paintedWidth);
-            coverDensity = {
-              emptyBand: Math.round(emptyBand),
-              emptySides: Math.round(emptySides),
-              fittedWidth: Math.round(paintedWidth),
-              fittedHeight: Math.round(paintedHeight),
-              fraction: Number((emptyBand / main.height).toFixed(4)),
-            };
-            if (coverDensity.fraction > (pageRoot.classList.contains('cover-wide') ? 0.3 : 0.08))
-              issues.push({ problem: 'excess cover letterboxing', ...coverDensity });
-            if (a.width > visual.width + 1) issues.push({ problem: 'cover artwork cropped horizontally' });
-            const content = {
-              left: a.left + (a.width - paintedWidth) / 2 + asset.bounds.left * scale,
-              top: a.top + (a.height - paintedHeight) / 2 + asset.bounds.top * scale,
-              right: a.left + (a.width - paintedWidth) / 2 + asset.bounds.right * scale,
-              bottom: a.top + (a.height - paintedHeight) / 2 + asset.bounds.bottom * scale,
-            };
-            if (
-              content.left < main.left - 1 ||
-              content.right > main.right + 1 ||
-              content.top < main.top - 1 ||
-              content.bottom > main.bottom + 1
-            )
-              issues.push({ problem: 'visible cover content clipped' });
-            const footer = pageRoot.querySelector('.page-footer').getBoundingClientRect();
-            if (!pageRoot.classList.contains('cover-wide') && content.bottom > footer.top - 4)
-              issues.push({ problem: 'paper label overlaps creation footer' });
-            const caption = pageRoot.querySelector('.page-footer .caption');
-            if (caption.getBoundingClientRect().height === 0)
-              issues.push({ problem: 'cover footer caption missing' });
-            if (pageRoot.querySelector('.hero-title').getBoundingClientRect().height === 0)
-              issues.push({ problem: 'cover title missing' });
+          if (pageRoot.classList.contains('home')) {
+            for (const selector of ['#home-hero', '.home-cta']) {
+              const element = pageRoot.querySelector(selector);
+              const box = element?.getBoundingClientRect();
+              if (!box?.width || !box?.height || getComputedStyle(element).visibility === 'hidden') {
+                issues.push({ problem: 'missing or hidden homepage element', selector });
+              } else if (box.left < r.left - 1 || box.right > r.right + 1 || box.top < r.top - 1 || box.bottom > r.bottom + 1) {
+                issues.push({ problem: 'homepage element outside viewport', selector });
+              }
+            }
           }
           for (const sheet of root.querySelectorAll('.sheet')) {
             if (sheet.scrollHeight > sheet.clientHeight + 2)
@@ -452,10 +395,9 @@ try {
             height: main.height,
             pageScroll: pageRoot.scrollHeight,
             bodyHeight: r.height,
-            coverDensity,
           };
         },
-        { asset: coverAsset, imageReady, imageFailureStable },
+        { imageReady, imageFailureStable },
       );
       await page
         .locator('.phone-content')
@@ -483,7 +425,6 @@ await writeFile(
       profiles: deviceProfiles.length,
       scenarios: results.length,
       failed: failed.length,
-      coverAsset,
       results,
     },
     null,

@@ -12,10 +12,15 @@ import { AssetService } from '../../../packages/runtime/src/assets.js';
 import { CreditService } from '../../../packages/runtime/src/credits.js';
 import { AppError, hash, id, secret, verify, zone } from '../../../packages/domain/src/index.js';
 import { STYLE_COPY, STYLE_IDS } from '../../../packages/contracts/src/index.js';
+import { styleVersion, styleSupportedRatios } from '../../../packages/providers/src/index.js';
 import { JobService } from './services/jobs.js';
 import { WorkService } from './services/works.js';
 const uuid = z.string().uuid(),
   variant = z.enum(['composite', 'painting']);
+const staticAssetName = z.enum([
+  ...STYLE_IDS.map((id) => id + '.jpg'),
+  'logo.png', 'spring-camera.jpg', 'spring-trail.jpg', 'spring-plane.png', 'spring-leaf.png',
+]);
 const UPLOAD_ERROR_MESSAGES: Record<string, string> = {
   IMAGE_LOW_RESOLUTION: '照片分辨率太低（短边至少 256 像素），请换一张更清晰的照片',
   UNSUPPORTED_IMAGE: '暂不支持这种图片，请选择单张 JPEG 或 PNG 照片',
@@ -176,9 +181,9 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
     ok(req, {
       styles: Object.values(STYLE_COPY).map((s) => ({
         ...s,
-        version: s.id === 'blackboard' ? '21' : s.id === 'crayon' ? '7' : s.id === 'oilpaint' ? '9' : s.id === 'tag' ? '6' : s.id === 'tile' ? '6' : s.id === 'newspaper' ? '3' : s.id === 'gentle-sign' ? '13' : s.id === 'comic-angel' ? '16.5' : s.id === 'red-masthead' ? '2.1' : s.id === 'sugar-rush' ? '5' : s.id === 'sketch-diary' ? '6.13' : s.id === 'geometric-storybook' ? '7' : '1',
+        version: styleVersion(s.id),
         enabled: jobs.styleEnabled(s.id),
-        supportedRatios: [s.id === 'red-masthead' ? '2:3' : '3:4'],
+        supportedRatios: styleSupportedRatios(s.id),
       })),
       generationEnabled: jobs.enabled(),
       notice: jobs.enabled() ? 'AI 参考再创作，画面可能与原照片有差异' : '创作服务配置完成后开放生成',
@@ -412,31 +417,7 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
     return store.get(a.object_key);
   });
   app.get('/assets/:name', async (req, reply) => {
-    const name = z
-      .enum([
-        'watercolor.jpg',
-        'lineart.jpg',
-        'collage.jpg',
-        'doodle.jpg',
-        'blackboard.jpg',
-        'crayon.jpg',
-        'oilpaint.jpg',
-        'tile.jpg',
-        'newspaper.jpg',
-        'gentle-sign.jpg',
-        'comic-angel.jpg',
-        'red-masthead.jpg',
-        'sugar-rush.jpg',
-        'sketch-diary.jpg',
-        'geometric-storybook.jpg',
-        'tag.jpg',
-        'logo.png',
-        'photo.jpg',
-        'cover.jpg',
-        'paper.jpg',
-        'cover-cutout.png',
-      ])
-      .parse((req.params as any).name);
+    const name = staticAssetName.parse((req.params as any).name);
     reply
       .type(name.endsWith('.png') ? 'image/png' : 'image/jpeg')
       .header('Cache-Control', 'public,max-age=86400');

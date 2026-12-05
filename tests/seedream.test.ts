@@ -15,8 +15,8 @@ import {
   validGenerationConfig,
   followsPhoto,
 } from '../packages/providers/src/index.js';
-import { SeedreamProvider, parseSeedreamResponse, type SeedreamConfig } from '../packages/providers/src/seedream/index.js';
-import { finishPainting, normalizePhoto, padToPortrait, blackboardGuide } from '../packages/image-pipeline/src/index.js';
+import { SeedreamProvider, parseSeedreamResponse } from '../packages/providers/src/seedream/index.js';
+import { finishPainting, normalizePhoto, padToPortrait } from '../packages/image-pipeline/src/index.js';
 import { STYLE_COPY, STYLE_IDS } from '../packages/contracts/src/index.js';
 import { hash, id } from '../packages/domain/src/index.js';
 
@@ -28,6 +28,25 @@ const solid = (width: number, height: number, background = '#D4B969') =>
   sharp({ create: { width, height, channels: 3, background } })
     .jpeg()
     .toBuffer();
+
+const approvedAssetHashes = {
+  'watercolor': ['e98d6ee03c46d492bfc009fcf9558cf5e0a2057f44fb202399292ab678f002bc'],
+  'lineart': ['20fb48aab6584a94c243fc62c0861fda4d82eef6a17461354e41b3e9901e8ca1'],
+  'collage': ['ed8b426879dcc0ad299f3e18aae14a5ec26c7bc5df8f22f54319cbe8d5b2b70d', '554a57f3728ffb7486b1d6e825a9dcecfabc5d5f6e011ed5373f8daede1d94b9'],
+  'doodle': ['82b41fe4b1f0ab1ddc367e0cbc66fc9e650a8cb6682bcc9a1a1614b859c80f9e', 'bb5cfebaa9aa6cb34aa9371148fd5835b09e620fdbef01de95257d0885a144a1'],
+  'blackboard': ['daf625cc2ab4f51b2a0757dd5effb054db3ec18b7236596a88bfe4d2a5d6dd73', '67beebd8668feb29f6ea7dfe55f2e3ec3e8453ab5198a87a5381a5ee86fda316'],
+  'crayon': ['46f23576f67261f31c9693c0eb4952d2e9344fda4a408221f78fd00ad9ea2027', '5ce9169ba6fdc9033206bbd28e2aeb78bfc324e2d47fec0b7ca46873bf505f40'],
+  'oilpaint': ['8c1b3ab498369bda089dea53289b3af8e0866ae213c9164e8a4902e5230313fe', '91d509c12be6946b354717f7cfd920e8328fcd57bf02dd08728ecf9bb57a7b91'],
+  'tag': ['86c556080e6368a624233efdbd7701549c0332bbb2c82dc4d93bffc087d0418f', 'fde82aa1f0a6423558f3a9f78ca072e48a62f95457d2fbef320b2f9d451bc3e9'],
+  'tile': ['f4a116bc69c2d61f44e4873726f7ec0040f5be2a633611053aff62e09dbf6db2', '21df5decb2cf9a63947fe922cd39fa505982b260cd8b7449454fb76b045482f4'],
+  'newspaper': ['7e6893ec84d30bc97a6516688cc9fa6ac1b35992dc1490796c1f470613f72995', 'b13ecdb32803336801f23c2e6a8c60bfcaefd03ffefa28a6e753933b9908fd53'],
+  'gentle-sign': ['52692bae4068c420e554596dc77e15840429b70a47120b2511959eae2eff60da'],
+  'comic-angel': ['6ee52eb5e7560f10e4e39c7eb19738771f3e7296a3a083c734a881ada6b2b844', 'de6cb7a4da896e47891e0960b0b537ff3c499ff5fbfbdbab16924b0d5fd660ea'],
+  'red-masthead': ['22838febc22ec2cf4f8aa4d085d88e1aa793765e4a06b25d3cc69ede6ad3ab22', '6d94062540c4eb964154fb728af630805236f01b0810bc850991a3eac7684499'],
+  'sugar-rush': ['90908fb8c847b34781ddeebeb2bd5b33bd0889044319ab194231c0c95a6e2601', '5ff129cd27bc949327a2ce32b3274b262bd780ad4e5cc0dcec8d27e57416aaa4', '1c0ef5f5a91445c28e116f011d106428d6cb1415825b6c840d3804ad9411ff07'],
+  'sketch-diary': ['3731c9f5311e6c09a741931e8bd13404b2ca873071026945f1ef019a4ab7459d', 'd46893da0c3fa343e4deaa160d579899905b8d7b119be4c6628002598f48127f', 'e41607d2a01978a162d564b3da08a5197363120e43d1a8813b5672ef007f60da'],
+  'geometric-storybook': ['94afdec8ed5e33c1c8b5192136f0344a4a8f56d60fe5175f178416ad303846b3', 'a5733dd06d529cb8149f82831403e0bc613a9fecee68edf78f877406e6669b11'],
+};
 
 describe('Seedream styles', () => {
   const c = loadConfig({ env: 'test', arkKey: 'test-only-ark' });
@@ -100,6 +119,22 @@ describe('Seedream styles', () => {
     expect(code({ data: [] }, 200)).toEqual(['PROVIDER_OUTCOME_UNKNOWN', false, true]);
   });
   afterEach(() => vi.unstubAllGlobals());
+  it.each(STYLE_IDS)('uses the approved prompt and ordered image references for %s', async (style) => {
+    const photo = 'data:image/jpeg;base64,AAAA';
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      new Response(JSON.stringify({ data: [{ url: 'https://ark.example/painting.jpg' }] })));
+    vi.stubGlobal('fetch', fetchMock);
+    await new SeedreamProvider(c).generate(photo, createGenerationConfig(style, c, 1));
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const { prompt, image } = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    const [promptHash, ...referenceHashes] = approvedAssetHashes[style];
+    expect(hash(prompt.replace(/\r\n/g, '\n'))).toBe(promptHash);
+    if (!referenceHashes.length) expect(image).toBe(photo);
+    else {
+      expect(image[0]).toBe(photo);
+      expect(image.slice(1).map((uri: string) => hash(Buffer.from(uri.split(',')[1], 'base64')))).toEqual(referenceHashes);
+    }
+  });
   it('sends the source and one shared wing diagram in a single comic-angel request', async () => {
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
       new Response(JSON.stringify({ data: [{ url: 'https://ark.example/angel.jpg' }] })));
@@ -108,10 +143,7 @@ describe('Seedream styles', () => {
     const photo = 'data:image/jpeg;base64,AAAA';
     await new SeedreamProvider(c).generate(photo, config);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const root = 'packages/providers/src/seedream/comic-angel/v16-5';
-    const approved = 'packages/providers/src/seedream/comic-angel/v16-5-review';
-    expect(await readFile(root + '/prompt.txt')).toEqual(await readFile(approved + '/prompt.txt'));
-    expect(await readFile(root + '/wing-reference.jpg')).toEqual(await readFile(approved + '/wing-reference.jpg'));
+    const root = 'packages/providers/src/seedream/comic-angel';
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
     expect(body).toMatchObject({
       image: [photo, 'data:image/jpeg;base64,' + (await readFile(root + '/wing-reference.jpg')).toString('base64')],
@@ -121,35 +153,6 @@ describe('Seedream styles', () => {
     expect(config).toMatchObject({ promptVersion: 'comic-angel-v16-5', reference: 'comic-angel-photo' });
     expect(followsPhoto(config)).toBe(false);
   });
-  it('keeps comic-angel V15 retries on their saved prompt and crop while new variations adopt V16.5', async () => {
-    const bodies: any[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
-      bodies.push(JSON.parse(String(init.body)));
-      return new Response(JSON.stringify({ data: [{ url: 'https://ark.example/angel.jpg' }] }));
-    }));
-    const legacy: SeedreamConfig = {
-      ...createGenerationConfig('comic-angel', c, 1), promptVersion: 'comic-angel-v15', size: '1440x2560',
-    };
-    const before = structuredClone(legacy);
-    const current = refreshGenerationConfig(legacy, 2, { width: 942, height: 1596 });
-    expect(current).toMatchObject({ promptVersion: 'comic-angel-v16-5', size: '1728x2304', reference: 'comic-angel-photo' });
-    expect(followsPhoto(legacy)).toBe(true);
-    expect(followsPhoto(current)).toBe(false);
-    const provider = new SeedreamProvider(c), photo = 'data:image/jpeg;base64,AAAA';
-    await provider.generate(photo, legacy);
-    await provider.generate(photo, current);
-    await provider.generate(photo, legacy);
-    const root = 'packages/providers/src/seedream/comic-angel';
-    expect(bodies[0].prompt).toBe((await readFile(root + '/v15/prompt.txt', 'utf8')).trim());
-    expect(bodies[1].prompt).toBe((await readFile(root + '/v16-5/prompt.txt', 'utf8')).trim());
-    expect(bodies[0].size).toBe('1440x2560');
-    expect(bodies[1].size).toBe('1728x2304');
-    expect(bodies[2]).toEqual(bodies[0]);
-    expect(legacy).toEqual(before);
-    const source = await solid(942, 1596), generated = await solid(1440, 2560);
-    expect(await size((await finishPainting(source, generated, followsPhoto(legacy), legacy.promptVersion)).painting))
-      .toEqual([1440, 2440]);
-  });
   it('sends one photo and the approved masthead layout in a single fixed 2:3 request', async () => {
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
       new Response(JSON.stringify({ data: [{ url: 'https://ark.example/masthead.jpg' }] })));
@@ -158,7 +161,7 @@ describe('Seedream styles', () => {
     const photo = 'data:image/jpeg;base64,AAAA';
     await new SeedreamProvider(c).generate(photo, config);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const root = 'packages/providers/src/seedream/red-masthead/v2';
+    const root = 'packages/providers/src/seedream/red-masthead';
     expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({
       image: [photo, 'data:image/jpeg;base64,' + (await readFile(root + '/layout.jpg')).toString('base64')],
       prompt: (await readFile(root + '/prompt.txt', 'utf8')).trim(),
@@ -177,7 +180,7 @@ describe('Seedream styles', () => {
     const photo = 'data:image/jpeg;base64,AAAA';
     await new SeedreamProvider(c).generate(photo, config);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const root = 'packages/providers/src/seedream/sugar-rush/v5';
+    const root = 'packages/providers/src/seedream/sugar-rush';
     const references = await Promise.all(['layout.jpg', 'optics.jpg'].map(async (file) =>
       'data:image/jpeg;base64,' + (await readFile(root + '/' + file)).toString('base64')));
     expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({
@@ -198,7 +201,7 @@ describe('Seedream styles', () => {
     const photo = 'data:image/jpeg;base64,AAAA';
     await new SeedreamProvider(c).generate(photo, config);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const root = 'packages/providers/src/seedream/geometric-storybook/v7';
+    const root = 'packages/providers/src/seedream/geometric-storybook';
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
     expect(body).toMatchObject({
       image: [photo, 'data:image/jpeg;base64,' + (await readFile(root + '/style.jpg')).toString('base64')],
@@ -210,56 +213,23 @@ describe('Seedream styles', () => {
     expect(config).toMatchObject({ promptVersion: 'geometric-storybook-v7', reference: 'source-photo' });
     expect(followsPhoto(config)).toBe(false);
   });
-  it.each(['sketch-diary-v6-1', 'sketch-diary-v6-2', 'sketch-diary-v6-3', 'sketch-diary-v6-4', 'sketch-diary-v6-5', 'sketch-diary-v6-6', 'sketch-diary-v6-7', 'sketch-diary-v6-8', 'sketch-diary-v6-9', 'sketch-diary-v6-10', 'sketch-diary-v6-11', 'sketch-diary-v6-12', 'sketch-diary-v6-13', 'sketch-diary-v6-14'] as const)('sends the saved %s prompt and its ordered references', async (promptVersion) => {
-    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
-      new Response(JSON.stringify({ data: [{ url: 'https://ark.example/sketch.jpg' }] })));
-    vi.stubGlobal('fetch', fetchMock);
-    const current = createGenerationConfig('sketch-diary', c, 2, { width: 1200, height: 900 });
-    expect(current.promptVersion).toBe('sketch-diary-v6-13');
-    const config = { ...current, promptVersion };
-    const photo = 'data:image/jpeg;base64,AAAA';
-    await new SeedreamProvider(c).generate(photo, config);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
-    expect(body.image[0]).toBe(photo);
-    expect(body.image.slice(1).map((uri: string) => hash(Buffer.from(uri.split(',')[1], 'base64')))).toEqual([
-      promptVersion === 'sketch-diary-v6-14' ? 'd83d0f0309100bbedd06851fe7461819b48badae988e5817f279caa7eb8747c3' : 'd46893da0c3fa343e4deaa160d579899905b8d7b119be4c6628002598f48127f',
-      ...((promptVersion === 'sketch-diary-v6-12' || promptVersion === 'sketch-diary-v6-13' || promptVersion === 'sketch-diary-v6-14') ? [] : [
-        promptVersion === 'sketch-diary-v6-7' || promptVersion === 'sketch-diary-v6-8' || promptVersion === 'sketch-diary-v6-9' || promptVersion === 'sketch-diary-v6-10' || promptVersion === 'sketch-diary-v6-11'
-          ? '4a672226021db9d3c83ae2e7fbcb208d6933245653b1e7373cb3825ec30040dd'
-          : 'a6ab91668f485fcb4b629e925da7e45ef315a5fa7acff4c7f4e94efe3a9ce52b',
-      ]),
-      ...(promptVersion === 'sketch-diary-v6-8' ? [] : ['e41607d2a01978a162d564b3da08a5197363120e43d1a8813b5672ef007f60da']),
-    ]);
-    if (promptVersion === 'sketch-diary-v6-1')
-      expect(hash(body.prompt)).toBe('d4a2d3dc33a667f4d6762cd6b4057773a28fe41b8b43fa583eabcd96a7ea3a1c');
-    else {
-      const file = 'prompt-' + promptVersion.slice('sketch-diary-'.length) + '.txt';
-      const prompt = await readFile('packages/providers/src/seedream/sketch-diary/v6-1/' + file, 'utf8');
-      expect(body.prompt).toBe(prompt.trim());
-    }
-    expect(body.size).toBe('1728x2304');
-    expect(refreshGenerationConfig(config, 3)).toEqual({ ...current, seed: 3 });
+  it('uses the current untitled sketch-diary layout for new variations', () => {
+    const current = createGenerationConfig('sketch-diary', c, 2);
+    expect(current).toMatchObject({ promptVersion: 'sketch-diary-v6-13', reference: 'source-photo' });
+    expect(refreshGenerationConfig({ ...current, promptVersion: 'sketch-diary-v6-10' }, 3)).toEqual({ ...current, seed: 3 });
   });
-  it('sends just the source with the v13 stencil prompt and retains saved v4 requests', async () => {
+  it('sends just the source with the v13 stencil prompt', async () => {
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
       new Response(JSON.stringify({ data: [{ url: 'https://ark.example/sign.jpg' }] })));
     vi.stubGlobal('fetch', fetchMock);
     const current = createGenerationConfig('gentle-sign', c, 2);
-    const legacy: SeedreamConfig = { ...current, seed: 1, promptVersion: 'gentle-sign-v4', reference: 'gentle-sign-3x4' };
-    expect(refreshGenerationConfig(legacy, 2)).toEqual(current);
     const provider = new SeedreamProvider(c), photo = 'data:image/jpeg;base64,AAAA';
     await provider.generate(photo, current);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = (index: number) => JSON.parse(String(fetchMock.mock.calls[index][1].body));
     const root = 'packages/providers/src/seedream/gentle-sign';
     expect(body(0)).toMatchObject({
-      image: photo, size: '1728x2304', prompt: (await readFile(root + '/v13/prompt.txt', 'utf8')).trim(),
-    });
-    await provider.generate(photo, legacy);
-    expect(body(1)).toMatchObject({
-      image: [photo, 'data:image/jpeg;base64,' + (await readFile(root + '/v4/style.jpg')).toString('base64')],
-      prompt: (await readFile(root + '/v4/prompt.txt', 'utf8')).trim(),
+      image: photo, size: '1728x2304', prompt: (await readFile(root + '/prompt.txt', 'utf8')).trim(),
     });
   });
   it('uses exactly one request per photo with the approved single-call crayon v7 assets', async () => {
@@ -269,10 +239,8 @@ describe('Seedream styles', () => {
       return new Response(JSON.stringify({ data: [{ url: 'https://ark.example/crayon.jpg' }] }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
-    const approved = (await readFile('docs/crayon-review-2026-11-01/prompt-v7-single.txt', 'utf8')).trim();
-    const reference = await readFile('docs/crayon-review-2026-11-01/references/style-board.jpg');
-    expect((await readFile('packages/providers/src/seedream/crayon/prompt.txt', 'utf8')).trim()).toBe(approved);
-    expect(await readFile('packages/providers/src/seedream/crayon/style.jpg')).toEqual(reference);
+    const approved = (await readFile('packages/providers/src/seedream/crayon/prompt.txt', 'utf8')).trim();
+    const reference = await readFile('packages/providers/src/seedream/crayon/style.jpg');
     const config = createGenerationConfig('crayon', c, 1, { width: 900, height: 600 });
     expect(config).toMatchObject({ style: 'crayon', promptVersion: 'crayon-v7', size: '2496x1664' });
     expect(config).not.toHaveProperty('reference');
@@ -293,10 +261,8 @@ describe('Seedream styles', () => {
       return new Response(JSON.stringify({ data: [{ url: 'https://ark.example/oilpaint.jpg' }] }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
-    const approved = (await readFile('docs/oilpaint-review-2026-11-02/versions/v9/seedream/oilpaint/prompt.txt', 'utf8')).trim();
-    const reference = await readFile('docs/oilpaint-review-2026-11-02/versions/v9/seedream/oilpaint/style.jpg');
-    expect((await readFile('packages/providers/src/seedream/oilpaint/prompt.txt', 'utf8')).trim()).toBe(approved);
-    expect(await readFile('packages/providers/src/seedream/oilpaint/style.jpg')).toEqual(reference);
+    const approved = (await readFile('packages/providers/src/seedream/oilpaint/prompt.txt', 'utf8')).trim();
+    const reference = await readFile('packages/providers/src/seedream/oilpaint/style.jpg');
     const config = createGenerationConfig('oilpaint', c, 1, { width: 900, height: 600 });
     expect(config).toMatchObject({ style: 'oilpaint', promptVersion: 'oilpaint-v9', size: '1728x2304' });
     expect(config).not.toHaveProperty('reference');
@@ -316,8 +282,8 @@ describe('Seedream styles', () => {
       bodies.push(JSON.parse(init.body));
       return new Response(JSON.stringify({ data: [{ url: 'https://ark.example/tag.jpg' }] }), { status: 200 });
     }));
-    const approved = (await readFile('docs/tag-v6-painterly-review-2026-11-03/prompt-v6.txt', 'utf8')).trim();
-    const reference = await readFile('docs/tag-v6-painterly-review-2026-11-03/references/style.jpg');
+    const approved = (await readFile('packages/providers/src/seedream/tag/prompt.txt', 'utf8')).trim();
+    const reference = await readFile('packages/providers/src/seedream/tag/style.jpg');
     const config = createGenerationConfig('tag', c, 1, { width: 1086, height: 643 });
     expect(config).toMatchObject({ style: 'tag', promptVersion: 'tag-v6', size: '1728x2304' });
     expect(config).not.toHaveProperty('reference');
@@ -351,64 +317,13 @@ describe('Seedream styles', () => {
     expect(refreshGenerationConfig(config, 2, { width: 600, height: 1300 }).size).toBe('1728x2304');
     const photos = ['data:image/jpeg;base64,AAAA', 'data:image/jpeg;base64,BBBB'];
     for (const photo of photos) await new SeedreamProvider(c).generate(photo, config);
-    const approved = (await readFile('docs/blackboard-seedream-review-2026-11-01/prompt-v21.txt', 'utf8')).trim();
-    const style = await readFile('docs/blackboard-seedream-review-2026-11-01/inputs/style-user-v21.png');
-    expect(await readFile('packages/providers/src/seedream/blackboard/style.png')).toEqual(style);
-    expect((await readFile('packages/providers/src/seedream/blackboard/prompt.txt', 'utf8')).trim()).toBe(approved);
+    const approved = (await readFile('packages/providers/src/seedream/blackboard/prompt.txt', 'utf8')).trim();
+    const style = await readFile('packages/providers/src/seedream/blackboard/style.png');
     for (let i = 0; i < bodies.length; i++) {
       expect(bodies[i].image).toEqual([photos[i], 'data:image/png;base64,' + style.toString('base64')]);
       expect(bodies[i].prompt).toBe(approved);
       expect(bodies[i].size).toBe('1728x2304');
     }
-  });
-  it.each(['legacy-v2', 'legacy-v7', 'legacy-v8'] as const)('keeps %s requests and references on retry while new variations upgrade', async (version) => {
-    const bodies: any[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
-      bodies.push(JSON.parse(init.body));
-      return new Response(JSON.stringify({ data: [{ url: 'https://ark.example/legacy.png' }] }), { status: 200 });
-    }));
-    const { promptVersion, ...base } = createGenerationConfig('blackboard', c, 1);
-    const legacy: SeedreamConfig = version === 'legacy-v7'
-      ? { ...base, promptVersion: 'blackboard-v7', reference: 'blackboard-3x4-v7' }
-      : version === 'legacy-v8' ? { ...base, promptVersion: 'blackboard-v8' } : base;
-    const before = structuredClone(legacy);
-    await new SeedreamProvider(c).generate('data:image/jpeg;base64,AAAA', legacy);
-    const current = refreshGenerationConfig(legacy, 2);
-    await new SeedreamProvider(c).generate('data:image/jpeg;base64,BBBB', current);
-    // Request the old version again after v21 to catch cache-key collisions.
-    await new SeedreamProvider(c).generate('data:image/jpeg;base64,AAAA', legacy);
-    const references = version === 'legacy-v8' ? [] : version === 'legacy-v7' ? ['style-02.png', 'style-04.png'] : ['style-1.png', 'style-2.png', 'style-3.png'];
-    if (references.length) expect(bodies[0].image).toHaveLength(references.length + 1);
-    else expect(bodies[0].image).toBe('data:image/jpeg;base64,AAAA');
-    for (let i = 0; i < references.length; i++) {
-      const expected = await readFile(`packages/providers/src/seedream/blackboard/${version}/${references[i]}`);
-      expect(bodies[0].image[i + 1]).toBe('data:image/png;base64,' + expected.toString('base64'));
-    }
-    expect(bodies[0].prompt).toBe((await readFile(`packages/providers/src/seedream/blackboard/${version}/prompt.txt`, 'utf8')).trim());
-    expect(bodies[2]).toEqual(bodies[0]);
-    const currentReference = await readFile('packages/providers/src/seedream/blackboard/style.png');
-    expect(bodies[1].image).toEqual(['data:image/jpeg;base64,BBBB', 'data:image/png;base64,' + currentReference.toString('base64')]);
-    expect(current).toMatchObject({ promptVersion: 'blackboard-v21', seed: 2 });
-    expect(current).not.toHaveProperty('reference');
-    expect(legacy).toEqual(before);
-  });
-  it.each([[436, 249], [1280, 1707], [320, 1500]])('keeps all source edges and orientation in a gray guide (%i x %i)', async (width, height) => {
-    // Asymmetric quadrants expose horizontal/vertical mirroring, stretching, cropping and retained color.
-    const input = await sharp(Buffer.from(`<svg width="${width}" height="${height}"><rect width="100%" height="100%" fill="#f00"/><rect x="${width / 2}" width="50%" height="50%" fill="#fff"/><rect y="${height / 2}" width="50%" height="50%" fill="#000"/><rect x="${width / 2}" y="${height / 2}" width="50%" height="50%" fill="#00f"/></svg>`)).png().toBuffer();
-    const guide = await blackboardGuide(input);
-    expect(await size(guide)).toEqual([1728, 2304]);
-    const { data, info } = await sharp(guide).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const pixel = (x: number, y: number) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)];
-    expect(pixel(0, 0)).toEqual([27, 44, 39]);
-    const scale = Math.min(1417 / width, 1290 / height), w = Math.round(width * scale), h = Math.round(height * scale);
-    const left = Math.round((1728 - w) / 2), top = Math.round(2304 * 0.62 - h / 2);
-    const corners = [pixel(left + 3, top + 3), pixel(left + w - 4, top + 3), pixel(left + 3, top + h - 4), pixel(left + w - 4, top + h - 4)];
-    expect(corners.every(([r, g, b]) => r === g && g === b)).toBe(true);
-    expect(corners[1]).toEqual([255, 255, 255]);
-    expect(corners[2]).toEqual([0, 0, 0]);
-    expect(corners[0][0]).toBeGreaterThan(corners[3][0]);
-    expect(pixel(left - 2, top + 3)).toEqual([27, 44, 39]);
-    expect(pixel(left + 3, top - 2)).toEqual([27, 44, 39]);
   });
   it('sends the photo first and the bundled style reference second', async () => {
     let sent: any;
@@ -473,7 +388,7 @@ describe('Seedream styles', () => {
     expect(await size((await finishPainting(photo, poster, false)).painting)).toEqual([1728, 2304]);
     expect(await size((await finishPainting(photo, poster)).painting)).not.toEqual([1728, 2304]);
   });
-  it('centers the compact Sketch Diary stack with the title above the artwork', async () => {
+  it('preserves the approved untitled Sketch Diary footprint', async () => {
     const photo = await solid(900, 1100);
     const poster = await sharp(Buffer.from('<svg width="864" height="1152"><rect width="864" height="1152" fill="white"/><rect x="90" y="100" width="684" height="410" fill="#007e76"/><rect x="310" y="900" width="244" height="92" fill="#b12c39"/></svg>')).png().toBuffer();
     const scanCenter = async (version: string) => {
@@ -487,21 +402,6 @@ describe('Seedream styles', () => {
       const titleY = Math.round((rows.indexOf('title') + rows.lastIndexOf('title')) / 2);
       return { rows, titleColor: [...center.subarray(titleY * 3, titleY * 3 + 3)] };
     };
-    const { rows: compact, titleColor } = await scanCenter('sketch-diary-v6-5');
-    const firstTitle = compact.indexOf('title'), lastTitle = compact.lastIndexOf('title');
-    const firstArt = compact.indexOf('art'), lastArt = compact.lastIndexOf('art');
-    expect(firstTitle).toBeGreaterThan(0);
-    expect(firstArt - lastTitle - 1).toBeGreaterThanOrEqual(72);
-    expect(firstArt - lastTitle - 1).toBeLessThanOrEqual(80);
-    expect(Math.abs(firstTitle - (2303 - lastArt))).toBeLessThanOrEqual(3);
-    expect(titleColor[1] - titleColor[0]).toBeGreaterThan(80);
-    const { rows: legacy, titleColor: legacyColor } = await scanCenter('sketch-diary-v6-4');
-    expect(legacy.indexOf('art')).toBeLessThan(legacy.indexOf('title'));
-    expect(legacyColor[0] - legacyColor[1]).toBeGreaterThan(80);
-    const { rows: illustration, titleColor: accentColor } = await scanCenter('sketch-diary-v6-12');
-    // An isolated illustration detail keeps its original order, color and spacing.
-    expect(illustration.indexOf('title') - illustration.lastIndexOf('art')).toBeGreaterThan(500);
-    expect(accentColor[0] - accentColor[1]).toBeGreaterThan(80);
     const { rows: untitled, titleColor: detailColor } = await scanCenter('sketch-diary-v6-13');
     const firstInk = untitled.findIndex(row => row !== 'paper');
     const lastInk = Math.max(untitled.lastIndexOf('art'), untitled.lastIndexOf('title'));
@@ -510,7 +410,6 @@ describe('Seedream styles', () => {
     expect(Math.abs((firstInk + lastInk) / 2 - 2304 * 0.57)).toBeLessThan(3);
     expect(untitled.indexOf('art')).toBeLessThan(untitled.indexOf('title'));
     expect(detailColor[0] - detailColor[1]).toBeGreaterThan(80);
-    expect(await scanCenter('sketch-diary-v6-14')).toEqual({ rows: untitled, titleColor: detailColor });
   });
 });
 
@@ -884,7 +783,7 @@ describe('Seedream styles through the job pipeline', () => {
     expect([exported.width, exported.height]).toEqual([1728, 2304]);
 
     // "Generate again" on a v7 work must discard its old grayscale guide.
-    // A failed-job retry, covered separately, must retain the original configuration.
+    // A failed job with no reusable result also adopts the current configuration.
     const legacy = { ...saved.generation_config, reference: 'blackboard-3x4-v7', promptVersion: 'blackboard-v7' };
     await db.query("UPDATE generation_jobs SET generation_config=$2,prompt_version='blackboard-v7',style_version='7',reference_asset_id=normalized_source_asset_id WHERE id=$1", [job.id, JSON.stringify(legacy)]);
     const again = await call('POST', `/api/v1/works/${job.workId}/regenerate`, {}, id());
@@ -899,23 +798,27 @@ describe('Seedream styles through the job pipeline', () => {
     expect(seen.at(-1)!.url).toMatch(/^data:image\/jpeg;base64,/);
     expect(await size(Buffer.from(seen.at(-1)!.url.split(',')[1], 'base64'))).toEqual([900, 1100]);
   });
-  it('retries a failed v7 job using its saved guide, prompt version and style version', async () => {
-    const source = await upload(await solid(900, 600));
-    const r = await call('POST', '/api/v1/generations', { sourceAssetId: source, styleId: 'blackboard' }, id());
-    expect(r.statusCode).toBe(202);
-    const saved = (await db.query('SELECT * FROM generation_jobs WHERE id=$1', [r.json().data.id])).rows[0];
-    const guide = await blackboardGuide(await ctx.assets.read(saved.normalized_source_asset_id, saved.owner_id));
-    const referenceId = await ctx.assets.save(saved.owner_id, 'source_reference', guide, saved.normalized_source_asset_id);
-    const legacy = { ...saved.generation_config, reference: 'blackboard-3x4-v7', promptVersion: 'blackboard-v7' };
-    await db.query("UPDATE generation_jobs SET status='failed',generation_config=$2,prompt_version='blackboard-v7',style_version='7',reference_asset_id=$3 WHERE id=$1", [saved.id, JSON.stringify(legacy), referenceId]);
-    const retried = await call('POST', `/api/v1/generations/${saved.id}/retry`, {}, id());
-    expect(retried.statusCode).toBe(202);
+  it('upgrades an obsolete failed job and its reference before making a fresh request', async () => {
+    const source = await upload(await solid(900, 1400));
+    const response = await call('POST', '/api/v1/generations', { sourceAssetId: source, styleId: 'gentle-sign' }, id());
+    expect(response.statusCode).toBe(202);
+    const saved = (await db.query('SELECT * FROM generation_jobs WHERE id=$1', [response.json().data.id])).rows[0];
+    const legacy = { ...saved.generation_config, reference: 'gentle-sign-3x4', promptVersion: 'gentle-sign-v4' };
+    await db.query("UPDATE generation_jobs SET status='failed',generation_config=$2,prompt_version='gentle-sign-v4',style_version='4',reference_asset_id=normalized_source_asset_id WHERE id=$1", [saved.id, JSON.stringify(legacy)]);
+    const retried = await call('POST', '/api/v1/generations/' + saved.id + '/retry', {}, id());
+    expect(retried.statusCode, retried.body).toBe(202);
     const childId = retried.json().data.id;
     const pending = (await db.query('SELECT reference_asset_id,generation_config,prompt_version,style_version FROM generation_jobs WHERE id=$1', [childId])).rows[0];
-    expect(pending).toMatchObject({ reference_asset_id: referenceId, generation_config: legacy, prompt_version: 'blackboard-v7', style_version: '7' });
+    expect(pending).toMatchObject({ reference_asset_id: null, prompt_version: 'gentle-sign-v13', style_version: '13' });
+    expect(pending.generation_config).toMatchObject({ reference: 'gentle-sign-stencil', promptVersion: 'gentle-sign-v13', size: '1728x2304', seed: saved.seed });
+    const before = seen.length;
     await worker.tick();
-    expect((await call('GET', '/api/v1/generations/' + childId)).json().data.status).toBe('succeeded');
-    expect(seen.at(-1)!.config).toEqual(legacy);
-    expect(Buffer.from(seen.at(-1)!.url.split(',')[1], 'base64').equals(guide)).toBe(true);
+    expect(seen).toHaveLength(before + 1);
+    expect(seen.at(-1)!.config).toEqual(pending.generation_config);
+    expect(await size(Buffer.from(seen.at(-1)!.url.split(',')[1], 'base64'))).toEqual([771, 1200]);
+    const job = (await call('GET', '/api/v1/generations/' + childId)).json().data;
+    expect(job.status).toBe('succeeded');
+    const exported = (await call('POST', '/api/v1/works/' + job.workId + '/export', { variant: 'painting' })).json().data;
+    expect([exported.width, exported.height]).toEqual([1728, 2304]);
   });
 });
