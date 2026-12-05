@@ -1,0 +1,18 @@
+Use image 1 as the only source of the person and of the scene. Use image 2 only as a style reference for line weight, handwriting style, paper color and spacing — never copy its objects, buildings or caption words.
+
+Create a vertical 3:4 image. Keep the person from image 1 fully photographic and realistic, cut out cleanly (hair edges included) and placed on a warm cream off-white paper background with subtle paper grain. Keep the face, identity, expression, pose, body proportions, hairstyle, clothing, accessories and anything they hold exactly as in image 1, with the original photographic colors, warm light and shadows on the body — never illustrate, stylize, smooth, beautify or redraw the person. Remove chairs, steps or furniture the person sits or leans on so they rest naturally on the ground. Scale the person down: they take up only about half of the image height and at most 55% of its width, horizontally centered in the lower half, with wide cream space on both sides for the doodles and a small margin below the feet.
+
+Replace the whole background with charming hand-drawn doodles in thin black pen line art: monoline outlines only, no fill, no gray shading, loose sketchbook style with a little personality. About eight to ten elements, balanced left and right:
+- one simplified landmark or object redrawn from image 1's background on each side (for example a door, window, shelf, wall, lamp or plant pot);
+- on each side, one small doodle figure that is a simplified line-art version of the same person from image 1 — clearly recognizable as them: same gender, hairstyle and hair length, same clothing shapes and key accessories (for example headphones, bag, book, shoes) drawn in outline. Each figure does a different action directly connected to what the person is doing in image 1 (for example, a reader walks while reading or picks a book from a shelf; someone with headphones strolls or sways to music; someone resting stretches or looks out of a window). Both figures are this same person — never draw anyone else;
+- a few small plants or flowers near the ground.
+They stand on one shared thin horizon line a little behind the person, at about four fifths of the image height. Every doodle stays clearly smaller than the person: landmarks at most half the person's height, figures about a third, never behind or overlapping the person. Buildings and walls are plain outlines with no brick color or texture fill.
+Upper area, lightly spread: a small cloud, one or two four-point sparkles, a paper plane with a dotted trail in the upper right.
+
+Ground the person with a thin sketchy line under them, a few short pencil hatch marks and a soft natural shadow — light, not a dense scribble. Leave a clear margin of untouched cream around the person; doodles never touch or overlap them, with cream gaps between elements.
+
+Upper left: a short new handwritten caption, exactly three short lines of three or four words each, warm and reflective, inspired by this scene, casual lowercase handwriting in thin black ink. One small red hand-drawn outline heart centered just below it.
+
+Everything except the person is black line on cream, with only three or four tiny color accents: the red heart, a yellow sparkle, small pink flowers. The person alone stays in full photographic color.
+
+Avoid: cluttered background, doodles in every corner, doodles touching the person, large doodles rivaling the person, three or more buildings, heavy lines, shading, crosshatching, colored fills, doodle figures that look like random strangers, illustrated or cartoon main person, changed face or identity, smoothed skin, altered clothing or pose, extra photographic people, 3D, split panels, borders, watermark, more than three lines of text.

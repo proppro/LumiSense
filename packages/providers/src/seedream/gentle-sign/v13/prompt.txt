@@ -1,0 +1,7 @@
+Return one isolated black stencil of the main subject in the photo, centered on seamless pure white. The only drawn objects are the subject and, when appropriate, one very small four-point glint or similarly simple accent in nearby empty space.
+
+Trace the visible silhouette and features in their exact places from the photo. Keep the same camera angle, gaze, proportions, and overlap. Preserve a pale tail or tuft as a separate shape even where it overlaps clothing or touches the photo edge. The head outline ends exactly where the photo ends it. Draw a limb only when its full visible shape is distinct in the photo. If the head covers the feet, the feet are absent from the drawing. Preserve the actual number, size and positions of distinctive raised features or markings. Discard the entire environment.
+
+Use two values only, solid black and untouched white. Broad black shapes are required wherever dark markings or darker fabric panels contrast with light fur. Treat visibly darker clothing as a filled black area, with its pale raised details cut out to white. Leave pale fur, the face, and pale accents open white, with rounded bold outlines and a few solid features such as eyes and nose. Use smooth, simple silhouettes, large areas of each value, and minimal interior lines. Omit fine hairs, hatching, shading, gray and all colors.
+
+Show the whole stencil with clear blank margin. Keep the accent separate and at most one sixth as tall as the subject. Every other part of the canvas is empty pure white.

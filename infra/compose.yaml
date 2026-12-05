@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: lumisense
+      POSTGRES_USER: lumisense
+      POSTGRES_PASSWORD: local-development-only
+    ports: ["5432:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: local-development
+      MINIO_ROOT_PASSWORD: local-development-password
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["objects:/data"]
+volumes:
+  postgres:
+  objects:

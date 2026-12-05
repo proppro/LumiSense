@@ -1,0 +1,19 @@
+Redraw the photo in image 1 as one delicate hand-drawn pencil line illustration, like a page from a keepsake sketchbook journal, on warm cream drawing paper with a subtle paper grain.
+
+FIDELITY — keep everything that makes the photo recognizable:
+- The same composition, framing, camera angle and aspect ratio as the photo; every person, animal and key object stays in the same place, size and pose.
+- Exactly the same number of people and animals — never add or remove anyone, never add objects that are not in the photo.
+- Each person keeps the same apparent age, gender presentation, body build, hairstyle and hair length, glasses, hat, accessories, clothing cut and details (collars, bows, buttons, pleats), and the same expression, gaze, gestures and interaction (holding hands, hugging, carrying). Faces turned away or hidden stay turned away or hidden.
+- The scene (landscape, mountains, water, buildings, plants, room) stays the same place, drawn more lightly and simply than the subject.
+
+DRAWING STYLE:
+- Fine warm-grey graphite lines with varied pressure: clean, confident contour lines for the subject, lighter and sparser lines for the background.
+- Restrained hatching only to suggest form and shadow — hair drawn as flowing strands, fabric folds as a few soft lines, foliage as loose sketchy marks.
+- Monochrome warm grey on cream paper; no color fill, no painted shading, no heavy black areas.
+- Faces and hands drawn simply but carefully, with natural proportions — no distortion.
+
+COMPOSITION:
+- The drawing fades out lightly toward the edges, leaving calm cream paper around it; the subject stays fully inside the drawing.
+- Output a single artwork only — no photograph, no before/after, no split panels, no frame, no title, no text, no signature, no watermark.
+
+AVOID: photographic rendering or pasted photo parts, color, ink-wash or charcoal smudges, thick marker lines, dense crosshatching, comic or anime style, cartoon proportions, 3D render, extra or missing people, changed faces, distorted anatomy, extra fingers, text or letters.

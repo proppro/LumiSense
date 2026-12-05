@@ -1,11 +1,14 @@
 import { build, context } from 'esbuild';
-import { readdir, mkdir, copyFile, readFile, stat } from 'node:fs/promises';
+import { readdir, mkdir, copyFile, readFile, writeFile, rm, stat } from 'node:fs/promises';
 import { join, resolve, relative } from 'node:path';
 import 'dotenv/config';
 import { validateMiniTemplates } from './validate-wxml.mjs';
 import { miniProgramRoot } from './devtools-project.mjs';
 const src = 'apps/miniprogram/src',
   out = 'dist/miniprogram';
+// The homepage now draws on Canvas. Keep these legacy/preview fixtures in
+// source for browser checks, but do not ship them to WeChat devices.
+const previewOnly = new Set(['assets/cover-cutout.png', 'assets/cover.jpg', 'assets/photo.jpg']);
 const project = JSON.parse(await readFile('project.config.json', 'utf8'));
 if (miniProgramRoot(process.cwd(), project) !== resolve(out))
   throw new Error('project.config.json must point miniprogramRoot to dist/miniprogram/');
@@ -21,10 +24,24 @@ async function walk(dir) {
 const files = await walk(src);
 await validateMiniTemplates(src);
 await mkdir(out, { recursive: true });
-for (const file of files.filter((file) => !file.endsWith('.ts'))) {
+// Remove copies left by an earlier build as well as excluding new copies.
+for (const file of previewOnly) await rm(join(out, file), { force: true });
+for (const file of files.filter(
+  (f) => !f.endsWith('.ts') && !previewOnly.has(relative(src, f).replaceAll('\\', '/')),
+)) {
   const dest = join(out, file.slice(src.length + 1));
   await mkdir(join(dest, '..'), { recursive: true });
-  await copyFile(file, dest);
+  if (file.endsWith('.wxss')) {
+    let text = await readFile(file, 'utf8');
+    if (text.includes("url('/assets/paper.jpg')")) {
+      const paper = await readFile(join(src, 'assets/paper.jpg'));
+      text = text.replaceAll(
+        "url('/assets/paper.jpg')",
+        `url('data:image/jpeg;base64,${paper.toString('base64')}')`,
+      );
+    }
+    await writeFile(dest, text);
+  } else await copyFile(file, dest);
 }
 const entryPoints = files.filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'));
 async function checkPackageSize() {

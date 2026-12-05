@@ -1,0 +1,46 @@
+Use image 1 as the only source of the subject and its story. Use image 2 only as a style reference for its flat simple shapes, soft paper grain, pastel softness, color-field layout and text scale — never copy its subject, animals, objects, colors or words.
+
+Create one vertical 3:4 premium editorial poster that reinterprets the photo in image 1 as a minimalist, soft, flat-color illustration with a subtle paper texture — like a gentle picture-book illustration printed on matte textured paper; not origami, not paper craft, not a photographed paper model. Output a single artwork — no photograph, no split panels, no before/after, no frame.
+
+1. FIDELITY — keep everything that makes the photo recognizable:
+- Count: exactly the same number of people and animals as visible in image 1 — never add or remove anyone. Never add objects that are not in the photo; a leash, strap or cable that leaves the frame simply ends at the edge of the subject group.
+- Each person: the same apparent age, gender presentation, body build and real skin tone (never lightened or darkened); the same hairstyle, hair length and hair color, facial hair, glasses, hat and visible accessories.
+- Pose and expression: the same pose, gesture, body and head direction, and interaction between subjects (hugging, holding hands, carrying, leaning). Copy each face's eye state and gaze exactly — eyes open in the photo stay open as small dark dots or ovals looking at the same target; only eyes closed in the photo become curved lines. Keep the mouth state (closed smile, open laugh, neutral). Faces turned away or hidden in the photo stay turned away or hidden.
+- Clothing and props: the same garment types, cuts, layering and colors, and the key props or companions (animals, things they hold, wear, sit on, read or ride).
+
+2. ADAPT TO THE PHOTO — keep the photo's own framing:
+- Head-and-shoulders photo or selfie: show head and upper body, the torso cut off by the bottom edge of the image.
+- Half-body photo: show the subject from the waist or hips up, cut off by the bottom edge.
+- Full-body photo: show the whole figure, feet resting on the base band.
+- Groups of three or more: one compact, slightly overlapping cluster, each person simplified further but all clearly countable.
+- Only animals, or a single object or food: that is the subject, treated the same way.
+- Tiny subject in a wide scene (travel, landscape): enlarge the subject and drop the scenery.
+- Night, backlit, dim or color-filtered photos: use the real colors of skin, hair and clothing, brightened into the soft palette below.
+
+3. SIMPLIFICATION:
+- Faces: flat skin-tone shape, small simple eyes as described above, a tiny nose line or none, a small mouth, soft round blush; no realistic shading.
+- Hair: one smooth flat mass following the real hair flow, with at most a few thin strands at the ends.
+- Clothing: each garment is one flat single-color silhouette; only a hood, collar, cuffs or pocket may be one simple slightly darker shape; no fold lines, wrinkles or layered flaps.
+- Patterns: kept only as a few tiny flat shapes (dots, small flowers, stripes) at low density; logos and printed text on clothes or props become plain color blocks or blank pages — no letters at all.
+- Hands: simple soft shapes with fingers only suggested.
+- Animals: one smooth rounded silhouette with a softly wavy outline for fluffy fur, plus eyes, nose and key markings; never many tufts, flakes or fringes.
+- Props: simple flat shapes; screens, books and signs are blank.
+- Setting: remove the background. Keep only what the subject physically touches or uses (chair, step, bicycle) plus at most one small plant; never distant objects such as benches, cars, trees, buildings, sky or landscape.
+
+4. RENDERING: Strictly flat 2D, but clearly handmade-looking, never smooth vector art: every color area shows a clearly visible fine paper fiber grain like matte watercolor paper, and shape edges are slightly irregular, as if cut by hand with scissors, with gentle contrast between neighbors. Every shape is one even color with no folds, creases, pleats, bevels or highlights inside it; shapes have no visible thickness, no white cut edges and no shadows between them; no gradients, no realistic lighting, no perspective depth.
+
+5. COMPOSITION — the same fixed layout for every photo:
+- Background: warm near-white paper filling the image; the upper third stays empty except for the caption.
+- Base band: one solid flat color band across the full width covering only the lowest tenth of the image; its perfectly straight horizontal top edge sits at 90% of the height from the top — never above 85%.
+- Apart from the base band, the background is one uninterrupted plain paper surface — no wall base, skirting board, floor line, horizon, shelf, shadow strip or second stripe.
+- Panel: exactly one simple pale pastel geometric panel (circle, arch or tall rectangle) behind the upper body of the subject, partly overlapped by it, its bottom resting on or tucked behind the band.
+- Subject: about 55–65% of the image height, slightly off-center, centered horizontally within the middle 80% of the width; its top stays well below the caption with clear space around it. Nothing touches the top or side edges; only a body cut by the photo's framing may continue down to the bottom edge across the band.
+- Asymmetrical balance, generous negative space, clear hierarchy: subject first, color fields second, caption last.
+
+6. COLORS: Extract 2–4 key colors from image 1 and refine them into a soft, bright, low-saturation pastel palette plus warm white. The band is a deeper muted tone of one dominant photo color; the panel is a pale tint of a different color that contrasts with the subject's main clothing so the silhouette reads clearly. Black clothing or hair becomes soft charcoal or deep brown, white clothing a light warm grey-white that stays distinct from the background paper. Flat even fills only.
+
+7. TYPOGRAPHY: In the upper-left corner with a comfortable margin, a tiny caption of two to four real, correctly spelled English words that name something specific in this photo — its action, animal, object, place or season (for example "lifted high", "bunny circle", "sunday pages") — rather than a generic feeling; do not use the overused words quiet, joy, warm, soft, moment, little, happiness, love, day, on one to four short left-aligned lines, in thin handwritten script or small widely spaced lowercase letters, in a muted color from the palette, letter height about 2–3% of the image height, optionally followed by a tiny heart or short line. The words must be new: never the same as, a plural or variant of, or a near-synonym of any word visible in image 2, and never names, dates, brands or text copied from the photo. No other text anywhere.
+
+8. STYLE: Sophisticated art-magazine aesthetic — refined editorial design, clean color blocks, gallery-worthy minimalism.
+
+AVOID: smooth vector art, digital airbrush, stock flat illustration, extra stripes or floor lines, origami, paper craft, photographed paper models, layered paper flaps, folded, pleated, crumpled, curled, embossed or quilled paper, creases and wrinkle lines in clothing, feathered or flaky fur tufts, paper thickness or layer shadows, closing eyes that are open in the photo, changed expression or gaze, lightened or changed skin tone, extra, missing or merged people or animals, added props, a base band taller than one seventh of the image, photographic rendering or any pasted part of the photo, detailed backgrounds, scenery, more than one background panel, gradients, heavy or drop shadows, excessive detail, outlines or ink lines, distorted anatomy, extra fingers, cartoon, anime or chibi style, 3D render, glossy plastic look, readable logos, gibberish or misspelled text, borders, watermark, large or long text.

@@ -1,0 +1,6 @@
+ALTER TABLE users ADD COLUMN credit_balance integer NOT NULL DEFAULT 0 CHECK(credit_balance >= 0);
+CREATE TABLE credit_orders (id uuid PRIMARY KEY,owner_id uuid NOT NULL REFERENCES users(id),package_id text NOT NULL,credits integer NOT NULL CHECK(credits > 0),amount_fen integer NOT NULL CHECK(amount_fen > 0),provider text NOT NULL CHECK(provider IN ('wechat','mock')),status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','paid','closed')),idempotency_key text NOT NULL,provider_prepay_id text,provider_transaction_id text UNIQUE,created_at timestamptz NOT NULL DEFAULT now(),paid_at timestamptz,UNIQUE(owner_id,idempotency_key));
+CREATE TABLE credit_ledger (id uuid PRIMARY KEY,owner_id uuid NOT NULL REFERENCES users(id),delta integer NOT NULL,kind text NOT NULL CHECK(kind IN ('purchase','generation','free','grant','refund')),job_id uuid UNIQUE REFERENCES generation_jobs(id),order_id uuid UNIQUE REFERENCES credit_orders(id),balance_after integer NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX credit_ledger_owner ON credit_ledger(owner_id,created_at DESC);
+CREATE INDEX credit_ledger_free ON credit_ledger(owner_id,kind,created_at);
+CREATE INDEX credit_orders_owner ON credit_orders(owner_id,created_at DESC);

@@ -1,0 +1,9 @@
+asses/
+docs/工程结构与实现指南.md
+dist/
+.local/
+.pnpm-store/
+node_modules/
+pnpm-lock.yaml
+scripts/.preview-entry.ts
+*.wxml
