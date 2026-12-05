@@ -1,0 +1,56 @@
+@import "../styles/icons.wxss";
+.tabbar{box-sizing:border-box;position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;padding:0 24px;max-width:480px;margin:0 auto;pointer-events:none}
+/* Clear glass dock: a light tint and a soft blur let what is behind it show through, while the
+   bright rim and top sheen keep the edge of the glass visible. */
+.tab-dock{pointer-events:auto;position:relative;flex:1;display:flex;align-items:stretch;padding:4px;border-radius:999px;background:rgba(255,255,255,.2);-webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(255,255,255,.3),inset 0 0 0 .5px rgba(255,255,255,.45),0 0 0 .5px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.08)}
+.tab-dock::before{content:'';position:absolute;top:0;right:0;bottom:0;left:0;border-radius:999px;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,0) 45%,rgba(255,255,255,0) 72%,rgba(255,255,255,.1) 100%)}
+/* Lens: one tab wide. It is a solid ink pill above the tabs that shows a white copy of the tab
+   under it; pressed or dragged it stays ink and lifts into a slightly magnifying drop with a
+   prismatic rim (lens.wxs drives the motion). */
+.lens{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 3);z-index:2;pointer-events:none;transition:transform .55s cubic-bezier(.3,1.32,.5,1);will-change:transform}
+/* lens.wxs writes the lens and copy-row positions; until it has run, rest them on the selected tab. */
+.at-1 .lens{transform:translate3d(100%,0,0)}.at-2 .lens{transform:translate3d(200%,0,0)}
+.at-1 .lens-row{transform:translate3d(-33.3333%,0,0)}.at-2 .lens-row{transform:translate3d(-66.6667%,0,0)}
+.lens.lifted{z-index:2}
+/* The glide wobble lives on its own wrapper so it never fights the drag transform below. */
+.lens-glide{width:100%;height:100%;border-radius:999px}
+.lens-body{position:relative;width:100%;height:100%;border-radius:999px;overflow:hidden;background:#161616;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 12px rgba(22,22,22,.22);transition:background-color .3s ease,box-shadow .3s ease;will-change:transform}
+/* Lifted, the drop stays solid ink, so it still hides the tabs underneath and only the magnified
+   white copy inside it shows; the coloured rim marks the lift. */
+.lens-body.lifted{background:#161616;box-shadow:inset 1.5px 0 1px rgba(255,140,200,.32),inset -1.5px 0 1px rgba(110,190,255,.36),inset 0 1.5px 1px rgba(255,255,255,.3),inset 0 -1.5px 1px rgba(130,240,210,.22),0 10px 24px rgba(22,22,22,.3),0 0 0 .5px rgba(0,0,0,.2)}
+/* The copy row moves opposite to the lens so the copy always lines up with the real tabs. */
+.lens-row{position:absolute;top:0;bottom:0;left:0;width:300%;display:flex;color:#fff;transition:color .2s ease}
+.lens-mag{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;will-change:transform}
+.lens-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:600;line-height:1.2}
+.lens-glide.m1{animation:lens-1 .6s cubic-bezier(.32,.72,0,1)}
+.lens-glide.m2{animation:lens-2 .6s cubic-bezier(.32,.72,0,1)}
+@keyframes lens-1{0%{transform:scale(1)}30%{transform:scale(1.1,1.16)}68%{transform:scale(.98,1.02)}100%{transform:scale(1)}}
+@keyframes lens-2{0%{transform:scale(1)}30%{transform:scale(1.1,1.16)}68%{transform:scale(.98,1.02)}100%{transform:scale(1)}}
+.tab{box-sizing:border-box;position:relative;z-index:1;flex:1;width:auto!important;min-width:0!important;margin:0!important;padding:0;background:transparent!important;color:#6f6c67;font-size:10px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.2;border-radius:999px;transition:color .35s cubic-bezier(.22,1,.36,1),transform .3s cubic-bezier(.32,.72,0,1)}
+.tab::after{border:0}
+.tab.selected{color:#161616;font-weight:600}
+.tab-icon{width:22px;height:22px}
+.tab.selected .tab-icon{animation:tab-pop .5s cubic-bezier(.32,.72,0,1) both}
+.tab-label{letter-spacing:.3px}
+.tab.button-hover{transform:scale(.92)}
+.tab-dock.dragging .tab.button-hover{transform:none}
+@keyframes tab-pop{0%{transform:scale(.7)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+.tabbar{transition:transform .38s cubic-bezier(.32,.72,0,1),opacity .24s ease}
+.tabbar-hidden{transform:translateY(130%);opacity:0}
+.tabbar-hidden .tab-dock{pointer-events:none}
+/* 马克笔点缀：圆润线性图标；选中的那一格在图标下面多一笔马克笔色（灵感·桃、作品·天蓝、我的·暖黄），
+   跟着透镜到位后顺着书写方向刷出来。 */
+.tab-glyph{position:relative;flex:none;width:22px;height:22px}
+.tab-glyph .tab-icon{position:absolute;top:0;left:0}
+.tab-mark{position:absolute;top:0;left:0;width:22px;height:22px;background-color:var(--tab-accent);-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;opacity:0;transform:scaleX(.15);transform-origin:18% 50%;transition:transform .2s ease,opacity .15s ease}
+.mark-0{--tab-accent:#ffab8c}
+.mark-1{--tab-accent:#93bfe9}
+.mark-2{--tab-accent:#f4c64a}
+.lens-tab.on .tab-mark,.tab.selected .tab-mark{opacity:1;transform:scaleX(1);transition:transform .42s .18s cubic-bezier(.22,1,.36,1),opacity .12s .18s ease}
+.i-tab-spark{-webkit-mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEwLjQgNC42QzExLjg0MCAxMS4xNjAgMTEuODQwIDExLjE2MCAxOC40IDEyLjZDMTEuODQwIDE0LjA0MCAxMS44NDAgMTQuMDQwIDEwLjQgMjAuNkM4Ljk2MCAxNC4wNDAgOC45NjAgMTQuMDQwIDIuNDAwMDAwMDAwMDAwMDAwNCAxMi42QzguOTYwIDExLjE2MCA4Ljk2MCAxMS4xNjAgMTAuNCA0LjZaIiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTguNiAzLjJ2My4yTTE3IDQuOGgzLjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==")}
+.i-tab-spark-on{-webkit-mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEwLjQgNC40QzExLjg3NiAxMS4xMjQgMTEuODc2IDExLjEyNCAxOC42IDEyLjZDMTEuODc2IDE0LjA3NiAxMS44NzYgMTQuMDc2IDEwLjQgMjAuNzk5OTk5OTk5OTk5OTk3QzguOTI0IDE0LjA3NiA4LjkyNCAxNC4wNzYgMi4yMDAwMDAwMDAwMDAwMDEgMTIuNkM4LjkyNCAxMS4xMjQgOC45MjQgMTEuMTI0IDEwLjQgNC40WiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTE4LjYgM3YzLjZNMTYuOCA0LjhoMy42IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=")}
+.i-tab-works{-webkit-mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMy44IiB5PSI0LjgiIHdpZHRoPSIxNi40IiBoZWlnaHQ9IjE0LjQiIHJ4PSIyLjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik03IDE2LjJsMy4zLTMuOSAyLjQgMi42IDEuNi0xLjYgMi43IDIuOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMTUuNCIgY3k9IjkuNCIgcj0iMS4yNSIvPjwvc3ZnPg==")}
+.i-tab-works-on{-webkit-mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMy44IiB5PSI0LjgiIHdpZHRoPSIxNi40IiBoZWlnaHQ9IjE0LjQiIHJ4PSIyLjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik03IDE2LjJsMy4zLTMuOSAyLjQgMi42IDEuNi0xLjYgMi43IDIuOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMTUuNCIgY3k9IjkuNCIgcj0iMS4zNSIvPjwvc3ZnPg==")}
+.i-tab-me{-webkit-mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGNpcmNsZSBjeD0iMTIiIGN5PSI4LjIiIHI9IjMuOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQuOCAyMGMuOS0zLjYgMy44LTUuNiA3LjItNS42czYuMyAyIDcuMiA1LjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==")}
+.i-tab-me-on{-webkit-mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGNpcmNsZSBjeD0iMTIiIGN5PSI4LjIiIHI9IjMuOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik00LjggMjBjLjktMy42IDMuOC01LjYgNy4yLTUuNnM2LjMgMiA3LjIgNS42IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+")}
+.tab-mark{-webkit-mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQuNCAxNi42QzkuMiAxNS40IDE0LjggMTUuMSAxOS44IDE1LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSI2LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==")}

@@ -1,0 +1,174 @@
+// Runs in the view layer so the glass lens can follow the finger without setData round trips.
+// This script is the only thing that positions the lens: the template binds no style or class to
+// the nodes it moves, so a re-render can never put the lens or its copy row somewhere else. The
+// lens and the copy row are always written together, and every node's style is written whole, so
+// one write can never drop a property another one set.
+// While a finger is down, data syncs from the logic layer are recorded but not applied, so the two
+// layers can never pull the lens back and forth; the release decides the tab. A sync from a new
+// epoch (the page was hidden or shown again) or a hidden bar ends a drag whose release was lost.
+var SPRING = 'cubic-bezier(.3,1.3,.5,1)';
+// Lifted drop shape and the uniform magnification of the tabs seen through it.
+var LIFT_X = 1.16,
+  LIFT_Y = 1.32,
+  MAG = 1.14;
+function geo(c) {
+  if (!c || !c.width || !c.count) return null;
+  var w = c.width - 8;
+  return { w: w, t: w / c.count };
+}
+function writeMag(owner, s) {
+  var mag = owner.selectComponent('.lens-mag');
+  if (mag)
+    mag.setStyle({
+      transform: s.magScale || 'scale(1,1)',
+      'transform-origin': s.origin || '50% 50%',
+      transition: s.magTransition || 'none',
+    });
+}
+// Puts the lens at x px (or on tab `index` when x is not a number) and moves the copy row the
+// opposite way, so the copy always lines up with the real tabs underneath.
+function place(owner, s, index, x, transition) {
+  var c = s.cfg,
+    g = geo(c),
+    lens = owner.selectComponent('.lens'),
+    row = owner.selectComponent('.lens-row'),
+    lx,
+    rx,
+    rw;
+  if (g) {
+    if (typeof x !== 'number') x = index * g.t;
+    lx = x + 'px';
+    rx = -x + 'px';
+    rw = g.w + 'px';
+    s.origin = x + g.t / 2 + 'px 50%';
+    s.x = x;
+  } else {
+    // The dock has not been measured yet: rest on the tab in fractions of the lens width.
+    lx = index * 100 + '%';
+    rx = (-index * 100) / c.count + '%';
+    rw = c.count * 100 + '%';
+    s.origin = ((index + 0.5) * 100) / c.count + '% 50%';
+    s.x = null;
+  }
+  if (lens) lens.setStyle({ transform: 'translate3d(' + lx + ',0,0)', transition: transition });
+  if (row) row.setStyle({ width: rw, transform: 'translate3d(' + rx + ',0,0)', transition: transition });
+  writeMag(owner, s);
+}
+function body(owner, s, sx, sy, transition, lifted) {
+  var b = owner.selectComponent('.lens-body'),
+    lens = owner.selectComponent('.lens'),
+    dock = owner.selectComponent('.tab-dock');
+  if (b) b.setStyle({ transform: 'scale(' + sx + ',' + sy + ')', transition: transition + ',box-shadow .3s ease' });
+  // The copy is visible inside the resting ink pill too, so it is only magnified while lifted.
+  // Undo the drop's uneven stretch so icons and labels are magnified evenly, not squashed.
+  var m = lifted ? MAG : 1;
+  s.magScale = 'scale(' + m / sx + ',' + m / sy + ')';
+  s.magTransition = transition;
+  writeMag(owner, s);
+  s.lifted = lifted;
+  if (lifted) {
+    if (b) b.addClass('lifted');
+    if (lens) lens.addClass('lifted');
+    if (dock) dock.addClass('dragging');
+  } else {
+    if (b) b.removeClass('lifted');
+    if (lens) lens.removeClass('lifted');
+    if (dock) dock.removeClass('dragging');
+  }
+}
+function sync(value, old, owner) {
+  if (!owner || !value) return;
+  var s = owner.getState(),
+    prev = s.cfg;
+  s.cfg = value;
+  var fresh = !prev || prev.epoch !== value.epoch;
+  if (s.drag) {
+    if (!fresh && !value.hidden) return;
+    s.drag = null;
+  }
+  var t = value.instant ? 'none' : 'transform .55s ' + SPRING;
+  place(owner, s, value.index, null, t);
+  if (fresh || s.lifted) body(owner, s, 1, 1, value.instant ? 'none' : 'transform .45s ' + SPRING, false);
+}
+function find(list, id) {
+  if (!list) return null;
+  for (var i = 0; i < list.length; i++) if (typeof id === 'undefined' || list[i].identifier === id) return list[i];
+  return null;
+}
+function start(e, owner) {
+  var s = owner.getState(),
+    c = s.cfg,
+    touches = e.touches;
+  if (!c || c.hidden || !touches || !touches.length) return;
+  // A second finger never restarts or takes over a drag that is already under way.
+  if (s.drag && touches.length > 1) return;
+  var g = geo(c);
+  if (!g) {
+    owner.callMethod('remeasure');
+    return;
+  }
+  var t = e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : touches[0];
+  s.drag = { id: t.identifier, x0: t.clientX, last: t.clientX, at: e.timeStamp, moved: 0, v: 0, g: g };
+  if (typeof s.x !== 'number') s.x = c.index * g.t;
+  body(owner, s, LIFT_X, LIFT_Y, 'transform .4s ' + SPRING, true);
+}
+function move(e, owner) {
+  var s = owner.getState(),
+    d = s.drag;
+  if (!d) return;
+  var t = find(e.touches, d.id);
+  if (!t) return;
+  if (!d.moved && Math.abs(t.clientX - d.x0) < 6) return;
+  if (!d.moved) d.moved = e.timeStamp || 1;
+  var g = d.g,
+    max = g.w - g.t,
+    x = t.clientX - s.cfg.left - 4 - g.t / 2;
+  if (x < 0) x = x * 0.25;
+  else if (x > max) x = max + (x - max) * 0.25;
+  // Smooth the speed: touch events can arrive in bursts, and a raw per-event speed made the
+  // drop pulse between stretched and round.
+  var dt = Math.max(8, e.timeStamp - d.at),
+    v = Math.abs(t.clientX - d.last) / dt;
+  d.v = d.v * 0.75 + v * 0.25;
+  var stretch = Math.min(0.16, d.v * 0.12);
+  d.last = t.clientX;
+  d.at = e.timeStamp;
+  // Catch up with the finger briefly, then track it 1:1 with no easing to fight.
+  place(owner, s, 0, x, e.timeStamp - d.moved < 160 ? 'transform .16s ease-out' : 'none');
+  body(owner, s, LIFT_X + stretch, LIFT_Y - stretch * 0.5, 'transform .18s ease-out', true);
+  return false;
+}
+function settle(owner, s, index, pick) {
+  place(owner, s, index, null, 'transform .5s ' + SPRING);
+  body(owner, s, 1, 1, 'transform .5s ' + SPRING, false);
+  if (pick) owner.callMethod('pick', { index: index });
+}
+function end(e, owner) {
+  var s = owner.getState(),
+    d = s.drag;
+  if (!d) return;
+  // Another finger lifted; the one driving the lens is still down.
+  if (typeof d.id !== 'undefined' && find(e.touches, d.id)) return;
+  s.drag = null;
+  var c = s.cfg;
+  if (!d.moved) {
+    // Re-seat the lens onto the logic layer's current tab too, so an earlier sync ignored while
+    // this finger was down can never leave the lens resting on the wrong tab.
+    if (c && !c.hidden) place(owner, s, c.index, null, 'transform .45s ' + SPRING);
+    body(owner, s, 1, 1, 'transform .45s ' + SPRING, false);
+    return;
+  }
+  // The bar was hidden mid-drag: put the lens back instead of switching pages.
+  if (c.hidden || typeof s.x !== 'number') {
+    settle(owner, s, c.index, false);
+    return;
+  }
+  settle(owner, s, Math.max(0, Math.min(c.count - 1, Math.round(s.x / d.g.t))), true);
+}
+function cancel(e, owner) {
+  var s = owner.getState();
+  if (!s.drag) return;
+  s.drag = null;
+  settle(owner, s, s.cfg.index, false);
+}
+module.exports = { sync: sync, start: start, move: move, end: end, cancel: cancel };

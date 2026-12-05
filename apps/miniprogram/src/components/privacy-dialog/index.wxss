@@ -1,0 +1,11 @@
+@import "../../styles/components.wxss";
+@import "../../styles/icons.wxss";
+.privacy-sheet{align-items:center;text-align:center;gap:10px}
+.privacy-badge{flex:none;width:56px;height:56px;border-radius:50%;background:var(--mark-sky,#c9dff2);color:var(--ink,#161616);display:flex;align-items:center;justify-content:center;margin-top:6px;animation:pop .5s cubic-bezier(.32,.72,0,1) .1s both}
+.privacy-badge .icon{width:30px;height:30px}
+.privacy-copy{font-size:14px;line-height:1.65;letter-spacing:.5px;color:var(--ink-2,#6f6c67);max-width:320px}
+.privacy-link{height:32px;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.privacy-sheet .primary{margin-top:4px!important}
+.privacy-decline{color:var(--ink-2,#6f6c67);height:40px}
+.ultra .privacy-badge{display:none}
+.ultra .privacy-copy{font-size:12px;line-height:1.4}

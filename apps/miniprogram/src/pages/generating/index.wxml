@@ -1,0 +1,55 @@
+<app-nav title="正在创作" back plain/>
+<view class="page spring-page phase-{{stepIndex}} tint-{{style.id}} {{frameClass}} {{error?'has-error':''}} {{job.status==='failed'||job.status==='outcome_unknown'?'stopped':''}} {{done?'done':''}} {{docked?'docked':''}} {{developed?'developed':''}} {{reduceMotion?'reduce-motion':''}}" style="{{frameStyle}};--studio-width:{{viewWidth}}px">
+  <view class="spring-header">
+    <view wx:if="{{style}}" class="style-heading">
+      <text class="mark style-name">{{style.name}}</text>
+      <block wx:if="{{style.subtitle && style.subtitle!==style.name}}">
+        <text class="style-star" aria-hidden="true">✧</text>
+        <text class="style-subtitle">{{style.subtitle}}</text>
+      </block>
+    </view>
+  </view>
+  <view class="scene-space">
+    <view id="spring-motion" class="spring-scene leg-{{motionLeg}}" style="{{motionStyle}}">
+      <view class="studio-art">
+        <image class="scene-stock" src="/assets/spring-camera.jpg" aria-hidden="true" mode="scaleToFill"/>
+        <view class="slot-plane">
+          <view class="print-feed">
+            <view class="print" hover-class="{{done?'print-press':'none'}}" bindtap="openWork" aria-role="{{done?'button':'img'}}" aria-label="{{done?'轻点照片查看作品':'相纸正在显影'}}">
+              <view class="print-window {{developed?'exposed':''}}">
+                <view class="film" aria-hidden="true"></view>
+                <view class="chem" aria-hidden="true"></view>
+                <image wx:if="{{art}}" class="print-image print-art {{developed?'developed':''}}" src="{{art}}" mode="aspectFill" bindload="artLoaded"/>
+                <view wx:if="{{developed}}" class="print-sheen" aria-hidden="true"></view>
+                <view wx:if="{{developed}}" class="print-hint"><text class="hint-spark" aria-hidden="true">✦</text><text>轻点查看作品</text></view>
+              </view>
+              <view class="print-caption">
+                <text class="print-name">{{job.status==='failed'||job.status==='outcome_unknown'?'未洗出':(style?style.name:'显影中')}}</text>
+                <text class="print-date">{{done||developed?printDate:(job.status==='failed'||job.status==='outcome_unknown'?'':'显影中')}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view class="slot-lip" aria-hidden="true"></view>
+      </view>
+      <view class="spring-route">
+        <image class="scene-stock" src="/assets/spring-trail.jpg" aria-hidden="true" mode="scaleToFill"/>
+        <image class="flight-plane" src="/assets/spring-plane.png" mode="scaleToFill" aria-hidden="true"/>
+        <view class="stage-reader" aria-role="text" aria-live="polite">准备、绘制、整理、合成。{{stage}}</view>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{error}}" class="notice connection"><text>{{error}}</text><button class="text-action" bindtap="refresh">重新连接</button></view>
+  <view wx:if="{{job.status==='failed'||job.status==='outcome_unknown'}}" class="notice failure">
+    <view class="failure-message"><view class="icon i-info"></view><text>{{job.error.message}}</text></view>
+    <view class="actions-row">
+      <button wx:if="{{job.error.code!=='PROVIDER_TEXT_REJECTED'}}" class="primary" bindtap="retry" loading="{{busy}}" disabled="{{busy}}">重新创作</button>
+      <button class="secondary" bindtap="changePhoto" disabled="{{busy}}">{{job.error.code==='PROVIDER_TEXT_REJECTED'?'返回更换样式':'返回更换照片'}}</button>
+    </view>
+  </view>
+  <view wx:else class="spring-foot" bindtap="openWork" aria-role="{{done?'button':'text'}}">
+    <image class="foot-leaf leaf-left" src="/assets/spring-leaf.png" aria-hidden="true"/>
+    <text>{{done?'照片洗好了，轻点照片查看作品。':longWait?'仍在创作，可以稍后回来查看。':'洗好后轻点照片查看作品，失败不计次数。'}}</text>
+    <image class="foot-leaf" src="/assets/spring-leaf.png" aria-hidden="true"/>
+  </view>
+</view>

@@ -1,0 +1,19 @@
+.month-row{display:flex;justify-content:space-between;align-items:center;flex:none;height:44px}
+.refresh{height:44px!important;font-size:14px}
+.refresh .icon{width:15px;height:15px}
+.date-groups{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+.date-group{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;transition:transform .35s var(--spring)}
+.date-group.pressed{transform:scale(.98)}
+.date-heading{flex:none;display:flex;justify-content:space-between;align-items:center;min-height:22px;gap:8px}
+.date-label{font-size:17px;font-weight:700;letter-spacing:1px}
+.date-count{display:flex;align-items:center;gap:2px;font-size:13px;letter-spacing:.5px;color:var(--tertiary);white-space:nowrap}
+.date-count .icon{width:13px;height:13px}
+.stack{position:relative;flex:1;min-height:0;width:78%;max-width:260px;margin:0 auto 6px}
+.stack-back{position:absolute;top:0;right:0;bottom:0;left:0;background:var(--card);border-radius:22px;box-shadow:0 0 0 1px rgba(22,22,22,.06),0 6px 16px rgba(60,45,30,.06)}
+.stack-front{position:relative;height:100%;padding:10px 10px 8px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.stack-front image{flex:1;width:100%;height:0;min-height:0}
+/* 作品名下面刷一道这件作品画风的马克笔色 */
+.stack-name{align-self:center;max-width:100%;padding:0 4px;text-align:center;font-size:13px;font-weight:700;letter-spacing:1px;flex:none;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:linear-gradient(178deg,rgba(255,255,255,0) 52%,var(--mark-color,var(--mark)) 52%,var(--mark-color,var(--mark)) 90%,rgba(255,255,255,0) 90%)}
+.compact .date-label{font-size:15px}
+.compact .hero-title{font-size:28px}
+.compact .date-groups{gap:10px}

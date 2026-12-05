@@ -1,0 +1,8 @@
+<app-nav brand/><scroll-view class="inspiration-scroll" scroll-y enhanced bounces show-scrollbar="{{false}}" style="height:{{viewHeight+tabHeight}}px"><view class="page tab-page inspiration {{frameClass}} {{reduceMotion?'reduce-motion':''}}" style="{{frameStyle}};padding-bottom:{{tabHeight+18}}px">
+  <view class="hero"><view class="hero-title">选一种，
+<view class="mark">喜欢</view>的样子。</view></view>
+  <view wx:if="{{activeJobId||notice}}" class="inspiration-footer"><view wx:if="{{activeJobId}}" class="notice live" bindtap="resume"><view class="live-dot"></view><text class="notice-text">有作品正在创作 · 查看进度</text><view class="icon i-chevron-right"></view></view><view wx:elif="{{notice}}" class="notice">{{notice}}</view></view>
+  <view class="style-grid"><view wx:for="{{visibleStyles}}" wx:key="id" class="style-tile paper tint-{{item.id}} rise d{{index+1}}" hover-class="pressed" hover-stay-time="60" data-style="{{item.id}}" bindtap="choose" aria-role="button" aria-label="{{item.id==='geometric-storybook'?item.name:item.subtitle}}">
+    <view class="tile-media"><image class="style-image" src="{{item.example}}" mode="{{item.id==='red-masthead'||item.id==='sugar-rush'||item.id==='sketch-diary'?'aspectFit':'aspectFill'}}"/></view><view class="tile-foot"><text class="tile-label">{{item.id==='geometric-storybook'?item.name:item.subtitle}}</text><view class="tile-go"><view class="icon i-arrow-right"></view></view></view>
+  </view><view wx:for="{{placeholders}}" wx:key="*this" class="style-tile soon rise d{{visibleStyles.length+index+1}}"><view class="tile-media soon-media"><view class="icon i-sparkles"></view><text>更多风格 · 即将上线</text></view></view></view>
+</view></scroll-view>

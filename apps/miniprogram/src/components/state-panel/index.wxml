@@ -1,0 +1,1 @@
+<view class="state"><view wx:if="{{loading}}" class="spinner"></view><view wx:else class="state-badge"><view class="icon i-{{icon}}"></view></view><text class="state-title">{{title}}</text><text wx:if="{{message}}" class="state-message">{{message}}</text><button wx:if="{{action}}" class="secondary" bindtap="activate">{{action}}</button></view>

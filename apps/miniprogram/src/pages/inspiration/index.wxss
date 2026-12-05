@@ -1,0 +1,36 @@
+/* The style list scrolls (more styles are coming), passing beneath the glass tab bar. */
+.inspiration-scroll{width:100%}
+.inspiration.page{height:auto;min-height:var(--page-height,560px);overflow:visible}
+.style-grid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.style-tile{display:flex;flex-direction:column;min-width:0;min-height:0;padding:6px;border-radius:24px;overflow:hidden;box-shadow:0 0 0 1px rgba(22,22,22,.05),0 8px 22px rgba(60,45,30,.07);transition:transform .35s var(--spring),box-shadow .35s var(--ease)}
+.style-tile.pressed{transform:scale(.97);box-shadow:0 0 0 1px rgba(22,22,22,.06)}
+.tile-media{flex:none;height:0;padding-bottom:130%;border-radius:18px;overflow:hidden;background:var(--paper-deep);position:relative}
+.style-image{position:absolute;top:0;left:0;display:block;width:100%;height:100%}
+.tile-foot{flex:none;height:40px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 4px 0 10px}
+/* 风格名下面刷一道这种画风的马克笔色，和首页换画风时的颜色一致 */
+.tile-label{flex:0 1 auto;min-width:0;padding:0 3px;font-size:15px;font-weight:700;letter-spacing:1px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:linear-gradient(178deg,rgba(255,255,255,0) 54%,var(--mark-color,var(--mark)) 54%,var(--mark-color,var(--mark)) 90%,rgba(255,255,255,0) 90%)}
+.tile-go{flex:none;margin-left:auto;width:28px;height:28px;border-radius:50%;background:var(--ink);display:flex;align-items:center;justify-content:center;color:#fff}
+.tile-go .icon{width:14px;height:14px}
+.tint-tag .tile-foot,.tint-comic-angel .tile-foot,.tint-red-masthead .tile-foot,.tint-sugar-rush .tile-foot{padding-left:4px;gap:4px}
+.tint-tag .tile-label,.tint-comic-angel .tile-label,.tint-red-masthead .tile-label,.tint-sugar-rush .tile-label{font-size:13px;letter-spacing:0}
+.style-tile.soon{background:transparent;box-shadow:none;border:1.5px dashed rgba(22,22,22,.14)}
+.soon-media{background:transparent;height:auto;padding-bottom:0;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--ink-3);font-size:12px;letter-spacing:1px}
+.soon-media .icon{width:22px;height:22px}
+.inspiration-footer{flex:none;display:flex;flex-direction:column;gap:4px}
+.compact .style-grid{gap:10px}
+.compact .style-tile{border-radius:20px;padding:5px}
+.compact .tile-media{border-radius:15px}
+.compact .tile-foot{height:36px}
+.compact .tile-label{font-size:14px}
+.short .inspiration-footer .notice{font-size:12px;padding:6px 10px}
+.short .tile-foot{height:32px}
+.short .tile-go{width:24px;height:24px}
+.ultra .style-grid{gap:8px}
+.ultra .style-tile{border-radius:16px;padding:4px}
+.ultra .tile-media{border-radius:12px;padding-bottom:100%}
+.ultra .soon-media{flex:1;min-height:0;padding-bottom:0}
+.ultra .tile-foot{height:30px;padding:0 2px 0 6px}
+.ultra .tile-label{font-size:13px}
+.ultra .tile-go{width:22px;height:22px}
+.ultra .tile-go .icon{width:12px;height:12px}
+.ultra .inspiration-footer .notice{display:none}

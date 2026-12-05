@@ -1,0 +1,210 @@
+/* 首页 · 单屏：画面占满上面，文字和按钮贴着下面（类名统一加 home- 前缀，避免和全局样式重名） */
+page {
+  background: #F7F6F3;
+}
+
+.home {
+  --home-paper: #F7F6F3;
+  --home-ink: #161616;
+  --home-ink-2: #6F6C67;
+  --home-ink-3: #A29E98;
+  --home-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  height: var(--window-height, 100vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--home-paper);
+  color: var(--home-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.home-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.home-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 小猫画好以后，下面的内容依次浮现 */
+.home-rv {
+  opacity: 0;
+  transform: translateY(40rpx);
+  transition: opacity 0.9s var(--home-ease-out), transform 1s var(--home-ease-out);
+}
+
+.home-in .home-rv {
+  opacity: 1;
+  transform: none;
+}
+
+.home-in .home-d1 { transition-delay: 0.08s; }
+.home-in .home-d2 { transition-delay: 0.18s; }
+.home-in .home-d3 { transition-delay: 0.28s; }
+
+/* ============ 文案：左对齐，和画面右下角的「点我换个画风」错开 ============ */
+.home-content {
+  flex: none;
+  padding: 0 64rpx calc(56rpx + var(--safe-bottom, env(safe-area-inset-bottom)));
+}
+
+/* 品牌：映感 | AI 画室 */
+.home-brand {
+  display: flex;
+  align-items: center;
+  height: 40rpx;
+  font-size: 24rpx;
+  letter-spacing: 2rpx;
+  color: var(--home-ink-2);
+}
+
+.home-brand-name {
+  font-size: 26rpx;
+  font-weight: 700;
+  letter-spacing: 6rpx;
+  color: var(--home-ink);
+}
+
+.home-brand-bar {
+  width: 2rpx;
+  height: 20rpx;
+  margin: 0 18rpx 0 12rpx;
+  background: var(--home-ink-3);
+}
+
+/* 标题 */
+.home-title {
+  margin-top: 24rpx;
+  font-size: 84rpx;
+  line-height: 1.24;
+  font-weight: 800;
+  letter-spacing: 4rpx;
+  color: var(--home-ink);
+}
+
+/* 「入画」下面那块像马克笔刷出来的色块：颜色跟着当前画风 */
+.home-mark {
+  position: relative;
+  display: inline-block;
+}
+
+/* 两层绕同一个点转同样的角度，完全重合，刷满以后边上不会露出底层的颜色 */
+.home-mark-old,
+.home-mark-new {
+  position: absolute;
+  left: -6rpx;
+  right: 0;
+  bottom: 10rpx;
+  height: 38rpx;
+  border-radius: 8rpx 22rpx 12rpx 26rpx;
+  transform-origin: 0 50%;
+  transform: rotate(-1.2deg);
+}
+
+/* 新颜色从左往右刷过来，刷完停在上面；时长和 index.ts 里的 SWEEP 一致。
+   a、b 两个动画一模一样，只是名字不同：每换一次画风切一次名字，动画一定从左边重新开始 */
+.home-mark-new {
+  transform: rotate(-1.2deg) scaleX(0);
+}
+
+.home-mark-new.home-go-a {
+  animation: home-sweep-a 1s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+.home-mark-new.home-go-b {
+  animation: home-sweep-b 1s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+@keyframes home-sweep-a {
+  from { transform: rotate(-1.2deg) scaleX(0); }
+  to { transform: rotate(-1.2deg) scaleX(1); }
+}
+
+@keyframes home-sweep-b {
+  from { transform: rotate(-1.2deg) scaleX(0); }
+  to { transform: rotate(-1.2deg) scaleX(1); }
+}
+
+.home-mark-text {
+  position: relative;
+}
+
+.home-sub {
+  margin-top: 24rpx;
+  font-size: 28rpx;
+  line-height: 1.8;
+  letter-spacing: 2rpx;
+  color: var(--home-ink-2);
+}
+
+/* ============ 按钮：黑色长条，右边一个白色圆形箭头 ============ */
+.home-cta-wrap {
+  margin-top: 56rpx;
+}
+
+.home-cta {
+  height: 112rpx;
+  border-radius: 56rpx;
+  padding: 0 16rpx 0 56rpx;
+  background: var(--home-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.home-cta-text {
+  font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 8rpx;
+  color: #fff;
+}
+
+.home-cta-arrow {
+  position: relative;
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s var(--home-ease-out);
+}
+
+/* 箭头：一道横线 + 一个转了 45° 的直角 */
+.home-cta-arrow::before {
+  content: '';
+  position: absolute;
+  left: 24rpx;
+  top: 39rpx;
+  width: 30rpx;
+  height: 3rpx;
+  border-radius: 2rpx;
+  background: var(--home-ink);
+}
+
+.home-cta-arrow::after {
+  content: '';
+  position: absolute;
+  left: 38rpx;
+  top: 32rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-top: 3rpx solid var(--home-ink);
+  border-right: 3rpx solid var(--home-ink);
+  transform: rotate(45deg);
+}
+
+.home-cta-pressed {
+  transform: scale(0.98);
+  opacity: 0.9;
+}
+
+.home-cta-pressed .home-cta-arrow {
+  transform: translateX(8rpx);
+}

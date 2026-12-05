@@ -1,0 +1,22 @@
+{
+  "name": "lumisense-miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "build:mini": "node scripts/build-mini.mjs",
+    "dev:mini": "node scripts/build-mini.mjs --watch",
+    "typecheck": "tsc -p apps/miniprogram/tsconfig.json",
+    "check:native": "pnpm build:mini && node scripts/check-native-mini.mjs"
+  },
+  "devDependencies": {
+    "dotenv": "17.4.2",
+    "esbuild": "0.25.12",
+    "miniprogram-api-typings": "4.1.3",
+    "typescript": "5.9.3"
+  }
+}

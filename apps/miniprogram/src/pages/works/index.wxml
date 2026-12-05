@@ -1,0 +1,13 @@
+<app-nav brand/><view class="page tab-page library {{frameClass}} {{reduceMotion?'reduce-motion':''}}" style="{{frameStyle}}">
+  <view class="hero"><view class="hero-title">我的<view class="mark">作品</view></view><view class="hero-subtitle">把每一天，收成一叠喜欢。</view></view>
+  <view class="month-row"><picker mode="date" fields="month" value="{{month}}" bindchange="monthChange"><view class="pill"><view class="icon i-calendar"></view>{{monthLabel||'选择月份'}}<view class="icon i-chevron-down"></view></view></picker><button class="text-action refresh" bindtap="load" disabled="{{loading}}"><view class="icon i-refresh"></view>刷新</button></view>
+  <picker wx:if="{{zoneRequired}}" range="{{zones}}" value="{{zoneIndex}}" bindchange="chooseZone"><view class="notice"><text class="notice-text">请选择作品显示时区</text><view class="icon i-chevron-down"></view></view></picker>
+  <view wx:if="{{activeJobId}}" class="notice live" bindtap="resume"><view class="live-dot"></view><text class="notice-text">有作品正在创作 · 查看</text><view class="icon i-chevron-right"></view></view>
+  <view wx:if="{{loading&&groups.length===0||error||!loading&&!zoneRequired&&groups.length===0}}" class="state-region">
+    <state-panel wx:if="{{loading&&groups.length===0}}" loading title="整理你的作品"/><state-panel wx:elif="{{error}}" icon="info" title="作品暂未打开" message="{{error}}" action="重试" bindaction="load"/><state-panel wx:else icon="stack" title="这一月，还没有作品" message="从一张照片开始，收下今天的喜欢。" action="开始创作" bindaction="create"/>
+  </view>
+  <view wx:if="{{!error&&visibleGroups.length}}" class="date-groups">
+    <view wx:for="{{visibleGroups}}" wx:key="dateKey" id="date-{{item.dateKey}}" class="date-group rise d{{index+1}}" hover-class="pressed" hover-stay-time="60" data-date="{{item.dateKey}}" bindtap="open"><view class="date-heading"><text class="date-label">{{item.label}}</text><view class="date-count">{{item.count}} 件作品<view class="icon i-chevron-right"></view></view></view><view class="stack"><view wx:for="{{item.backCards}}" wx:for-item="back" wx:key="*this" class="stack-back" style="transform:translate({{(back+1)*5}}px,{{(back+1)*4}}px) rotate({{(back+1)*1.6}}deg)"></view><view class="smooth-card stack-front"><image src="{{item.coverWork.thumbnailUrl}}" mode="aspectFit"/><view class="stack-name tint-{{item.coverWork.styleId}}">{{item.coverWork.styleName}}</view></view></view></view>
+  </view>
+  <view wx:if="{{groups.length&&!error}}" class="pager"><button class="pager-button" bindtap="previousGroupPage" disabled="{{groupPage===0}}"><view class="icon i-chevron-left"></view>上一页</button><text>{{groupPage+1}} / {{groupPages}}</text><button class="pager-button" bindtap="nextGroupPage" disabled="{{groupPage+1>=groupPages}}">下一页<view class="icon i-chevron-right"></view></button></view>
+</view>

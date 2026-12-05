@@ -1,0 +1,9 @@
+.result .hero-title{font-size:calc(var(--hero-size,34px) * .9)}
+.result-art{flex:1;min-height:0;position:relative;display:flex;align-items:stretch;padding:4px 0}
+.result-art image{width:100%;height:100%;min-height:0;filter:drop-shadow(0 14px 22px rgba(60,45,30,.16))}
+.result-footer{flex:none;display:flex;flex-direction:column;gap:10px}
+.result-links{display:flex;align-items:center;justify-content:center;gap:28px}
+.result-links .text-action{font-size:13px;height:36px;padding:0 4px;gap:3px}
+.result-links .icon{width:14px;height:14px}
+.compact .hero-subtitle{display:none}
+.compact .result-footer{gap:6px}

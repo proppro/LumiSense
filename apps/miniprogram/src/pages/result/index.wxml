@@ -1,0 +1,9 @@
+<app-nav title="作品完成" back back-tab="works"/><view class="page result {{frameClass}}" style="{{frameStyle}}">
+  <view wx:if="{{loading||error}}" class="state-region"><state-panel wx:if="{{loading}}" loading title="正在打开作品"/><state-panel wx:else icon="info" title="作品暂未打开" message="{{error}}" action="重试" bindaction="load"/></view>
+  <block wx:if="{{work&&!loading&&!error}}"><view class="hero tint-{{work.styleId}}"><view class="hero-title">这一刻，<view class="mark">成画了</view>。</view><view class="hero-subtitle">{{work.styleName}} · {{work.styleSubtitle}}</view></view>
+    <view class="result-art rise d1"><image src="{{work.paintingUrl||work.compositeUrl}}" mode="aspectFit" binderror="imageError"/></view>
+    <button wx:if="{{imageFailed}}" class="text-action image-retry" bindtap="load">图片未加载，点击重试</button>
+    <view class="result-footer rise d2">
+    <button class="primary" bindtap="save" loading="{{busy}}" disabled="{{busy}}"><view wx:if="{{!busy}}" class="icon i-download"></view>保存作品</button>
+    <view class="result-links"><button class="text-action" bindtap="recreate" disabled="{{busy}}"><view class="icon i-refresh"></view>再生成一张</button><button class="text-action" bindtap="more" disabled="{{busy}}"><view class="icon i-ellipsis"></view>作品管理</button></view><view class="caption">已加入作品库 · 画作为 AI 生成</view></view>
+  </block></view><privacy-dialog visible="{{privacyRequested}}" bindagree="agreePrivacy" binddecline="declinePrivacy"/>

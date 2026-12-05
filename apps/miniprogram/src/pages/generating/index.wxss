@@ -1,0 +1,241 @@
+@import "./spring-travel.wxss";
+page { background: #f5f1e8; }
+.spring-page {
+  --header: 70px;
+  --footer: 36px;
+  --connection: 0px;
+  --unit: min(calc(var(--studio-width) / 571), calc(480px / 571), calc((var(--page-height) - var(--header) - var(--footer) - var(--connection) - 12px) / 776));
+  height: calc(var(--page-height, 560px) + var(--safe-bottom, 0px));
+  padding: 4px 0 calc(8px + var(--safe-bottom, 0px));
+  gap: 0;
+  color: #211d17;
+  background: #f5f1e8;
+}
+.spring-header { flex: none; height: var(--header); padding: 0 var(--pad-x); display: flex; align-items: center; }
+.style-heading { display: flex; align-items: baseline; gap: 9px; color: #2d2922; }
+.style-name { font-size: min(calc(var(--studio-width) * .078), 32px); line-height: 1.35; font-weight: 750; letter-spacing: .04em; }
+.style-name::before { bottom: .12em; height: .26em; }
+.style-star { align-self: center; font-size: 15px; color: #8d7046; }
+.style-subtitle { font-size: min(calc(var(--studio-width) * .046), 18px); line-height: 1.4; letter-spacing: .06em; color: #635848; }
+.scene-space { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #f5f1e8; }
+.spring-scene { position: relative; flex: none; width: calc(571 * var(--unit)); height: 100%; background: #f5f1e8; }
+.studio-art { position: absolute; top: calc((100% - 776 * var(--unit)) * .44); width: 100%; height: calc(576 * var(--unit)); overflow: hidden; }
+.spring-route { position: absolute; bottom: 0; width: 100%; height: calc(200 * var(--unit)); overflow: hidden; contain: layout paint; }
+.scene-stock { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+/* Straight front-facing output slot lip: keeps the upper edge of the paper emerging from inside the slot mouth */
+.slot-lip {
+  position: absolute;
+  left: 28.73%;
+  top: 42.95%;
+  width: 43.00%;
+  height: calc(8.5 * var(--unit));
+  border-radius: calc(4.2 * var(--unit));
+  background: linear-gradient(180deg, rgba(44, 34, 24, .92) 0%, rgba(58, 46, 34, .82) 55%, rgba(58, 46, 34, 0) 100%);
+  pointer-events: none;
+}
+
+/* Horizontal front-facing clip container strictly bounded inside .studio-art (44.02% + 55.98% = 100%).
+   Zero overflow into .spring-route and isolated paint containment to avoid GPU tile clipping. */
+.slot-plane {
+  position: absolute;
+  left: 22.23%;
+  top: 44.02%;
+  width: 56%;
+  height: 55.98%;
+  overflow: hidden;
+  contain: layout paint;
+}
+
+/* Outer wrapper drives the smooth linear feed synced 1:1 with the paper airplane flight. */
+.print-feed {
+  position: absolute;
+  left: 14.95%;
+  top: 0;
+  width: 70.10%;
+  height: 76.29%;
+  transform: translateY(var(--paper-y));
+}
+
+/* Inner card stays flat with no idle transform layer during feed; smoothly drops & tilts once docked. */
+.print {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  border-radius: calc(4.5 * var(--unit));
+  background: #fffefc;
+  box-shadow: 0 0 0 max(.6px, calc(1 * var(--unit))) rgba(70, 56, 40, .14),
+              0 calc(8 * var(--unit)) calc(18 * var(--unit)) rgba(60, 45, 30, .14);
+}
+.docked .print {
+  animation: spring-drop 1s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes spring-drop {
+  0%   { transform: translateY(0) rotate(0deg); }
+  58%  { transform: translateY(22.0%) rotate(-3.9deg); }
+  82%  { transform: translateY(23.4%) rotate(-2.3deg); }
+  100% { transform: translateY(23.6%) rotate(-2.8deg); }
+}
+.print-press { filter: brightness(.96); }
+
+.print-window {
+  position: absolute;
+  left: 5.5%;
+  right: 5.5%;
+  top: 4.8%;
+  height: 74.5%;
+  overflow: hidden;
+  border-radius: calc(1.5 * var(--unit));
+  background: linear-gradient(160deg, #3b3833, #5a5247 48%, #2d2a26);
+  box-shadow: inset 0 0 0 max(.5px, calc(.8 * var(--unit))) rgba(45, 38, 30, .16);
+}
+.film {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 60% at 68% 30%, var(--mark-color, var(--mark)), transparent 72%),
+              linear-gradient(165deg, #efe8dc, #d8cdbd 55%, #c6b8a4);
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.chem {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(58% 46% at 32% 38%, rgba(120, 105, 85, .55), transparent 72%),
+              radial-gradient(52% 52% at 70% 66%, rgba(70, 60, 50, .6), transparent 72%);
+  animation: spring-chem 4.8s ease-in-out infinite alternate;
+  transition: opacity 1.6s ease;
+}
+.phase-0 .film { opacity: .08; }
+.phase-1 .film { opacity: .42; transition: opacity 70s cubic-bezier(.2, .5, .35, 1); }
+.phase-2 .film { opacity: .58; transition: opacity 10s ease; }
+.phase-3 .film, .phase-4 .film { opacity: .7; transition: opacity 6s ease; }
+.stopped .chem, .exposed .chem { animation: none; }
+.exposed .film, .exposed .chem { opacity: 0; }
+@keyframes spring-chem {
+  from { opacity: .38; }
+  to { opacity: .92; }
+}
+
+.print-image { width: 100%; height: 100%; position: absolute; left: 0; top: 0; }
+.print-art { opacity: 0; }
+.print-art.developed { opacity: 1; animation: spring-develop 2.2s cubic-bezier(.25, .6, .3, 1) both; }
+@keyframes spring-develop {
+  from { opacity: 0; filter: blur(7px) sepia(.45) saturate(.45) contrast(.8); }
+  to { opacity: 1; filter: none; }
+}
+
+/* Silky glossy sheen mounted only after development completes */
+.print-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, .52) 50%, rgba(255, 255, 255, 0) 72%);
+  pointer-events: none;
+  animation: spring-sheen 1.2s 1.1s ease-in-out both;
+}
+@keyframes spring-sheen {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+
+/* Floating dark translucent pill matching user's Figure 1 (no backdrop-filter to avoid iOS WebView white-box bug) */
+.print-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8.5%;
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--unit));
+  height: max(22px, calc(30 * var(--unit)));
+  padding: 0 max(12px, calc(16 * var(--unit)));
+  border-radius: 999px;
+  background: rgba(28, 25, 22, .82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 calc(4 * var(--unit)) calc(12 * var(--unit)) rgba(20, 16, 12, .22);
+  color: #fff;
+  font-size: max(11px, calc(13.5 * var(--unit)));
+  font-weight: 600;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  opacity: 0;
+  animation: spring-hint-in .5s .9s var(--ease) both, spring-hint-breathe 2.6s 1.5s ease-in-out infinite;
+}
+.hint-spark { color: #f6cc56; font-size: max(11px, calc(14 * var(--unit))); line-height: 1; }
+@keyframes spring-hint-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.92); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+@keyframes spring-hint-breathe {
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.04); }
+}
+
+/* Clean Polaroid bottom margin matching user's Figure 1: style name left, MM.DD date right */
+.print-caption {
+  position: absolute;
+  left: 6.5%;
+  right: 6.5%;
+  bottom: 5.8%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(6 * var(--unit));
+  line-height: 1.25;
+}
+.print-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: max(11px, calc(16 * var(--unit)));
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: #2c2620;
+}
+.print-date {
+  flex: none;
+  font-size: max(10px, calc(14 * var(--unit)));
+  font-weight: 500;
+  letter-spacing: .02em;
+  color: #a69f95;
+  font-variant-numeric: tabular-nums;
+}
+
+.flight-plane { position: absolute; left: 0; top: 0; width: 13.660245%; height: 27%; transform: var(--plane-transform); transform-origin: 0 0; pointer-events: none; }
+@keyframes spring-feed { from { transform: translateY(-100.00%); } to { transform: translateY(-2.00%); } }
+@keyframes spring-feed-finish { from { transform: translateY(-2.00%); } to { transform: translateY(0.00%); } }
+.leg-feed .flight-plane, .leg-feed .print-feed, .leg-finish .flight-plane, .leg-finish .print-feed {
+  animation-duration: var(--travel-time);
+  animation-delay: var(--travel-delay);
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+.leg-feed .flight-plane { animation-name: spring-flight; }
+.leg-finish .flight-plane { animation-name: spring-flight-finish; }
+.leg-feed .print-feed { animation-name: spring-feed; }
+.leg-finish .print-feed { animation-name: spring-feed-finish; }
+
+.stage-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+.spring-foot { flex: none; height: var(--footer); display: flex; align-items: center; justify-content: center; gap: 5px; color: #776e5d; font-size: 12px; }
+.foot-leaf { width: 17px; height: 15px; }
+.leaf-left { transform: scaleX(-1) rotate(-10deg); }
+.spring-page.stopped { --footer: 105px; }
+.spring-page.has-error { --connection: 50px; }
+.spring-page .notice { margin: 2px var(--pad-x); max-height: none; }
+.connection { justify-content: space-between; min-height: 44px; }
+.connection .text-action { flex: none; }
+.failure { flex-direction: column; align-items: stretch; gap: 8px; }
+.failure-message { display: flex; align-items: center; gap: 7px; line-height: 1.4; }
+.failure-message .icon { flex: none; }
+.failure .primary, .failure .secondary { height: 44px; font-size: 14px; }
+.spring-page.compact { --header: 64px; }
+.spring-page.short { --header: 56px; }
+.spring-page.ultra { --header: 40px; padding: 4px 0 calc(8px + var(--safe-bottom, 0px)); gap: 0; }
+.ultra .spring-header { padding-top: 0; }
+.ultra .style-name { font-size: 22px; }
+.ultra .style-subtitle { font-size: 14px; }
+
+.reduce-motion .print-feed, .reduce-motion .print, .reduce-motion .film { transition: none; }
+.reduce-motion .chem, .reduce-motion .print-art.developed, .reduce-motion .print-sheen, .reduce-motion .print-hint { animation: none; }
+.reduce-motion.docked .print { animation: none; transform: translateY(23.6%) rotate(-2.8deg); }
+.reduce-motion .print-hint { opacity: 1; }
+.reduce-motion .print-sheen { display: none; }

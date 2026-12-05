@@ -1,0 +1,48 @@
+/* 纸与墨：和首页同一套颜色。旧变量名（--bg、--surface、--secondary 等）保留，统一映射到新颜色上。 */
+page {
+  --paper: #f7f6f3;
+  --paper-deep: #efede8;
+  --card: #fffefc;
+  --ink: #161616;
+  --ink-2: #6f6c67;
+  --ink-3: #a29e98;
+  --ink-4: #c9c5be;
+  --hairline: rgba(22, 22, 22, 0.08);
+  --hairline-strong: rgba(22, 22, 22, 0.16);
+  /* 马克笔色：和首页「入画」下面的色块一致，一种画风对应一种颜色 */
+  --mark: #ffd0bd;
+  --mark-sky: #c9dff2;
+  --mark-sun: #fcdf86;
+  --mark-lilac: #d8cefa;
+  --mark-sage: #c6d6bd;
+  --mark-rose: #f2ada2;
+  --seal: #c8372d;
+  --bg: var(--paper);
+  --surface: var(--card);
+  --surface-2: #fbfaf7;
+  --secondary: var(--ink-2);
+  --tertiary: var(--ink-3);
+  --quaternary: var(--ink-4);
+  --separator: var(--hairline);
+  --fill: rgba(70, 56, 40, 0.07);
+  --fill-soft: rgba(70, 56, 40, 0.045);
+  --tint: var(--ink);
+  --tint-soft: rgba(22, 22, 22, 0.06);
+  --success: var(--ink);
+  --danger: var(--seal);
+  --radius-xl: 28px;
+  --radius-l: 22px;
+  --radius-m: 16px;
+  --radius-s: 12px;
+  --shadow-1: 0 0 0 1px rgba(22, 22, 22, 0.06), 0 1px 2px rgba(60, 45, 30, 0.04);
+  --shadow-2: 0 0 0 1px rgba(22, 22, 22, 0.05), 0 10px 28px rgba(60, 45, 30, 0.1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --aurora: linear-gradient(120deg, #ffd0bd 0%, #f2ada2 100%);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}

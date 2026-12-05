@@ -1,0 +1,32 @@
+<!-- 首页只有一屏：上面是画面（点毛线球，小猫换一种画法），下面是品牌、标题和按钮 -->
+<view class="home {{ready ? 'home-in' : ''}}" style="{{frameStyle}}">
+  <view class="home-stage">
+    <canvas type="2d" id="home-hero" class="home-canvas" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd" bindtouchcancel="onTouchCancel"></canvas>
+  </view>
+
+  <view class="home-content">
+    <view class="home-brand home-rv">
+      <text class="home-brand-name">{{brand}}</text>
+      <view class="home-brand-bar"></view>
+      <text class="home-brand-tag">AI 画室</text>
+    </view>
+
+    <!-- 「入画」下面的色块：底层是眼下的颜色，上层是新颜色，换画风时从左往右刷过去、刷完留在上面 -->
+    <view class="home-title home-rv home-d1">
+      <view>随手一拍</view>
+      <view>皆可<view class="home-mark"><view class="home-mark-old" style="background-color: {{tintFrom}};"></view><view class="home-mark-new {{sweep ? 'home-go-' + sweep : ''}}" style="background-color: {{tintTo}};"></view><text class="home-mark-text">入画</text></view></view>
+    </view>
+
+    <view class="home-sub home-rv home-d2">
+      <view>传一张照片，挑一种画风，</view>
+      <view>AI 一笔一笔替你画出来。</view>
+    </view>
+
+    <view class="home-cta-wrap home-rv home-d3">
+      <view class="home-cta" hover-class="home-cta-pressed" hover-stay-time="80" aria-role="button" aria-label="开始作画" bindtap="start">
+        <text class="home-cta-text">开始作画</text>
+        <view class="home-cta-arrow"></view>
+      </view>
+    </view>
+  </view>
+</view>

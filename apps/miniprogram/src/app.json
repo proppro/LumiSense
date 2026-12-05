@@ -1,0 +1,47 @@
+{
+  "pages": [
+    "pages/cover/index",
+    "pages/inspiration/index",
+    "pages/create/index",
+    "pages/generating/index",
+    "pages/result/index",
+    "pages/works/index",
+    "pages/album/index",
+    "pages/profile/index"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#F7F6F3",
+    "backgroundTextStyle": "dark",
+    "navigationBarTextStyle": "black",
+    "pageOrientation": "portrait"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#A29E98",
+    "selectedColor": "#161616",
+    "backgroundColor": "#F7F6F3",
+    "list": [
+      {
+        "pagePath": "pages/inspiration/index",
+        "text": "灵感"
+      },
+      {
+        "pagePath": "pages/works/index",
+        "text": "作品"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "usingComponents": {
+    "app-nav": "/components/app-nav/index",
+    "state-panel": "/components/state-panel/index",
+    "privacy-dialog": "/components/privacy-dialog/index"
+  },
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
+  "sitemapLocation": "sitemap.json"
+}

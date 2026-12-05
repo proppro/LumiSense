@@ -1,0 +1,8 @@
+{
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "enablePullDownRefresh": false,
+  "pageOrientation": "portrait",
+  "backgroundColor": "#F7F6F3",
+  "backgroundTextStyle": "dark"
+}
