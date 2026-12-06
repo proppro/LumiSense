@@ -10,12 +10,17 @@ export class ApiClientError extends Error {
   }
 }
 let loginPending: Promise<string> | undefined;
+let warnedLoopback = false;
 function raw(
   path: string,
   method: WechatMiniprogram.RequestOption['method'] = 'GET',
   data?: any,
   header: Record<string, string> = {},
 ): Promise<any> {
+  if (!warnedLoopback && /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(API_BASE) && onRealDevice()) {
+    warnedLoopback = true;
+    console.warn('[LumiSense] The API points to loopback on this phone. Use a WeChat-registered HTTPS API domain or pnpm dev:lan for local Wi-Fi debugging where supported.');
+  }
   return new Promise((resolve, reject) =>
     wx.request({
       url: path.startsWith('http') ? path : API_BASE + path,

@@ -48,10 +48,12 @@ When `pnpm dev` starts:
 - Import the **repository root** into WeChat DevTools. [`project.config.json`](project.config.json) sets `miniprogramRoot` to `dist/miniprogram/` and defaults `"appid"` to `"touristappid"`.
 - Run `pnpm build:mini` before opening the project in DevTools (and rerun it after editing WXML/WXSS while using `pnpm dev:mini`).
 - The Mini Program build enforces a **1.8 MiB** local build budget (`dist/miniprogram/`), leaving headroom below WeChat's **2 MiB** upload package cap.
-- For real-device testing:
-  1. Set your own `wx...` Mini Program AppID (for example in an untracked `project.private.config.json` or your local config).
-  2. Configure `WECHAT_APP_ID` and `WECHAT_APP_SECRET` in `.env` on the server if using real WeChat sign-in.
-  3. Set `MINI_API_BASE_URL` to your WeChat-registered HTTPS API domain (or your LAN IP with `API_HOST=0.0.0.0` for local Wi-Fi debugging) and rebuild `dist/miniprogram/`.
+
+**Official device previews and releases.** Use your own Mini Program AppID and a WeChat-registered HTTPS API domain. Set both `PUBLIC_BASE_URL` and `MINI_API_BASE_URL` to that URL, then run `pnpm build:mini` and recompile in DevTools. For real WeChat sign-in, configure `WECHAT_APP_ID` and `WECHAT_APP_SECRET` on the server only.
+
+**Local Wi-Fi debugging (opt-in).** The simulator can reach the computer at `127.0.0.1`, but on a phone that address points back to the phone. On a trusted network where your WeChat debugging mode supports a LAN API, connect both devices to the same Wi-Fi, stop any existing `pnpm dev` process, and run `pnpm dev:lan`. It selects a private IPv4 address, builds the Mini Program, and starts the API with matching upload/file URLs. Recompile in DevTools and open a new device debugging session. If the network requires a registered HTTPS domain, use the official setup above.
+
+If the wrong network adapter is selected, set `API_HOST=0.0.0.0`, `PUBLIC_BASE_URL=http://<LAN_IP>:3000`, and `MINI_API_BASE_URL=http://<LAN_IP>:3000` in your untracked local configuration, substituting the computer's Wi-Fi IPv4 address. Run `pnpm build:mini` and restart `pnpm dev`. Do not expose the development API to the public Internet.
 
 ## Enable AI Generation (Volcengine Ark · Seedream)
 
@@ -105,11 +107,13 @@ Users only upload one photo; each style's finalized prompt and ordered reference
 | Script | Description |
 | --- | --- |
 | `pnpm dev` | Start local API + embedded worker (embedded PGlite + local file storage) |
+| `pnpm dev:lan` | Build the Mini Program and start the API for trusted same-Wi-Fi debugging |
 | `pnpm dev:api` | Watch API source files during development |
 | `pnpm dev:worker` | Run standalone worker (requires `DATABASE_URL`) |
 | `pnpm dev:mini` | Watch Mini Program TypeScript files; rerun `pnpm build:mini` after WXML/WXSS edits |
 | `pnpm build` | Build server, worker, Mini Program (`dist/miniprogram/`), and preview (`dist/preview/`) |
 | `pnpm build:mini` | Build Mini Program and verify the 1.8 MiB package size budget |
+| `pnpm build:mini:lan` | Build the Mini Program with LAN settings without starting the API |
 | `pnpm db:migrate` | Apply database migrations against PostgreSQL or PGlite |
 | `pnpm typecheck` | Run TypeScript checks for server packages and Mini Program |
 | `pnpm test` | Build Mini Program + preview and run Vitest suites |

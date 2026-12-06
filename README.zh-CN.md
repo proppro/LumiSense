@@ -48,10 +48,12 @@ pnpm dev
 - 用微信开发者工具导入**仓库根目录**。根目录 [`project.config.json`](project.config.json) 已将 `miniprogramRoot` 指向 `dist/miniprogram/`，默认 `"appid"` 为 `"touristappid"`（游客模式）。
 - 打开项目前先运行 `pnpm build:mini`（使用 `pnpm dev:mini` 监听 TypeScript 时，改动 WXML 或 WXSS 后也需重新执行一次 `pnpm build:mini`）。
 - 小程序构建对 `dist/miniprogram/` 强制检查 **1.8 MiB** 体积预算，为微信上传 **2 MiB** 代码包上限留出编译余量。
-- 真机联调步骤：
-  1. 填入你自己的 `wx...` 小程序 AppID（推荐写入不入库的 `project.private.config.json` 或本地配置）。
-  2. 若启用真实微信登录，在服务端 `.env` 中填入同款 `WECHAT_APP_ID` 与 `WECHAT_APP_SECRET`。
-  3. 将 `MINI_API_BASE_URL` 设为在微信后台配置的合法 HTTPS 域名（或局域网调试时设为本机局域网 IP，并配合服务端 `API_HOST=0.0.0.0`），然后重新构建 `dist/miniprogram/`。
+
+**正式真机预览与发布。** 使用自己的小程序 AppID 和已在微信后台登记的 HTTPS API 域名。把 `PUBLIC_BASE_URL` 和 `MINI_API_BASE_URL` 都设为该地址，执行 `pnpm build:mini`，再在开发者工具中重新编译。使用真实微信登录时，`WECHAT_APP_ID` 和 `WECHAT_APP_SECRET` 只在服务端配置。
+
+**同 Wi-Fi 本地联调（按需启用）。** 电脑模拟器中的 `127.0.0.1` 指向电脑，但手机上的同一地址指向手机自己。若微信调试模式支持局域网接口，请让手机和电脑连到同一个可信 Wi-Fi，先停止旧的 `pnpm dev`，再运行 `pnpm dev:lan`。该命令会选择电脑的私有 IPv4 地址、构建小程序并启动 API，让上传和文件链接也使用相同地址。随后在开发者工具里重新编译并开启新的真机调试会话。如果微信要求登记的 HTTPS 域名，请按上面的正式预览方式配置。
+
+若自动选错网卡，在不提交的本地配置中手动设置 `API_HOST=0.0.0.0`、`PUBLIC_BASE_URL=http://<LAN_IP>:3000` 和 `MINI_API_BASE_URL=http://<LAN_IP>:3000`，将占位符换成电脑的 Wi-Fi IPv4 地址。执行 `pnpm build:mini` 并重启 `pnpm dev`。请不要把开发 API 暴露到公网。
 
 ## 启用 AI 生图（火山方舟 · Seedream）
 
@@ -105,11 +107,13 @@ pnpm dev
 | 命令 | 说明 |
 | --- | --- |
 | `pnpm dev` | 启动本地 API 与内置 Worker（嵌入式 PGlite + 本地存储） |
+| `pnpm dev:lan` | 构建小程序并启动 API，用于可信 Wi-Fi 下的真机联调 |
 | `pnpm dev:api` | 监听模式启动 API 服务 |
 | `pnpm dev:worker` | 独立运行 Worker（要求配置 `DATABASE_URL`） |
 | `pnpm dev:mini` | 监听小程序 TypeScript 改动；修改 WXML/WXSS 后需重跑 `pnpm build:mini` |
 | `pnpm build` | 构建服务端、Worker、小程序（`dist/miniprogram/`）与开发预览（`dist/preview/`） |
 | `pnpm build:mini` | 构建小程序并校验 1.8 MiB 体积预算 |
+| `pnpm build:mini:lan` | 按局域网配置构建小程序，不启动 API |
 | `pnpm db:migrate` | 执行数据库迁移（PostgreSQL 或本地 PGlite） |
 | `pnpm typecheck` | 运行服务端与小程序 TypeScript 类型检查 |
 | `pnpm test` | 构建小程序与预览产物并运行 Vitest 回归测试 |

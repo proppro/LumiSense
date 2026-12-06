@@ -24,6 +24,7 @@ export class ClientError extends Error {
 export function miniHarness(
   options: {
     page?: string;
+    apiBase?: string;
     cache?: Map<string, any>;
     request?: (...args: any[]) => any;
     upload?: (...args: any[]) => any;
@@ -91,7 +92,7 @@ export function miniHarness(
         Math,
         Intl,
         getCurrentPages: () => options.pages || (page ? [page] : []),
-        __API_BASE__: 'http://test.invalid',
+        __API_BASE__: options.apiBase ?? 'http://test.invalid',
         __DEV_AUTH__: true,
       },
       { filename: path },

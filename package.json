@@ -9,11 +9,13 @@
   },
   "scripts": {
     "dev": "tsx apps/api/src/server.ts",
+    "dev:lan": "node scripts/run-lan.mjs dev",
     "dev:api": "tsx watch apps/api/src/server.ts",
     "dev:worker": "tsx apps/worker/src/main.ts",
     "dev:mini": "node scripts/build-mini.mjs --watch",
     "db:migrate": "tsx scripts/migrate.ts",
     "build:mini": "node scripts/build-mini.mjs",
+    "build:mini:lan": "node scripts/run-lan.mjs build",
     "check:native": "node scripts/build-mini.mjs && node scripts/check-native-mini.mjs",
     "check:viewports": "node scripts/build-mini.mjs && node scripts/build-preview.mjs && node scripts/check-viewports.mjs",
     "build": "node scripts/build.mjs",
