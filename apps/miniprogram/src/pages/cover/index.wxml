@@ -1,5 +1,5 @@
 <!-- 首页只有一屏：上面是画面（点毛线球，小猫换一种画法），下面是品牌、标题和按钮 -->
-<view class="home {{ready ? 'home-in' : ''}} {{reduceMotion?'reduce-motion':''}}" style="{{frameStyle}}">
+<view class="home {{frameClass}} {{ready ? 'home-in' : ''}} {{reduceMotion?'reduce-motion':''}}" style="{{frameStyle}}">
   <view class="home-stage">
     <canvas type="2d" id="home-hero" class="home-canvas" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd" bindtouchcancel="onTouchCancel"></canvas>
   </view>

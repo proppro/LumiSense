@@ -39,11 +39,13 @@ function createHero(canvas, opt) {
   // 一张看不见的「画纸」：左右各留 20px，地面离画布底边 ground px；所有画风都按它来摆
   // 猫按毛线球来回滚的整段范围左右居中，两头各留 18px
   const X0 = 20, Wc = W - X0 * 2, M = 20;
-  const Hc = Math.round(clamp(H - top - 8, 240, 360));
+  const Hc = Math.round(clamp(H - top - 8, 120, 360));
+  const ground = opt.ground || (H < 240 ? 12 : 44);
   const xa = XL - BALL_R - 4, xb = XB + BALL_R + 4;
-  const k = Math.min((W - 36) / (xb - xa), (Hc * 0.8 - 36) / 140, 1.6);
+  const availableHeight = Math.max(22, H - top - ground - 8);
+  const k = Math.min((W - 36) / (xb - xa), (Hc * 0.8 - 36) / 140, availableHeight / 140, 1.6);
   const Gc = geomAt(Wc, Hc, k, W / 2 - ((xa + xb) / 2) * k - X0, Hc * 0.8);
-  const Y0 = Math.round(H - (opt.ground || 44) - Gc.oy);
+  const Y0 = Math.round(H - ground - Gc.oy);
   const L = { k: Gc.k, ox: X0 + Gc.ox, oy: Y0 + Gc.oy, lw: Gc.lw };
   const sx = (x) => L.ox + x * L.k;
   const R = Gc.ball.r, BY = L.oy - R; // 毛线球半径、球心高度

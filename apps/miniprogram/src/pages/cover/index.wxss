@@ -22,7 +22,7 @@ page {
 .home-stage {
   position: relative;
   flex: 1;
-  min-height: min(110px, 24vh);
+  min-height: min(110px, calc(var(--window-height, 667px) * .24));
 }
 
 .home-canvas {
@@ -212,4 +212,27 @@ page {
 .home.reduce-motion .home-rv {
   transform: none;
   transition: none;
+}
+
+.home.ultra .home-content {
+  padding-bottom: calc(10px + var(--safe-bottom, 0px));
+}
+
+.home.ultra .home-title {
+  margin-top: 6px;
+  font-size: min(84rpx, 30px);
+  line-height: 1.12;
+}
+
+.home.ultra .home-sub {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.home.ultra .home-cta-wrap {
+  margin-top: 10px;
+}
+
+.home.ultra .home-cta {
+  height: 42px;
 }
