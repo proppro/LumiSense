@@ -1,0 +1,1 @@
+b943ebad58bbf9104b6b952c0aa1667928ef41f382769fc50f5bbefc56df73a7  LumiSense-v0.1.0-quickstart.zip
