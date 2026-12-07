@@ -1,0 +1,32 @@
+name: Attach LumiSense ZIP files
+
+on:
+  push:
+    branches: [release-downloads]
+    paths: [.github/workflows/publish-release-zips.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Attach the verified quickstart files to the two existing releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          source=https://raw.githubusercontent.com/proppro/LumiSense/80355bc1a76433adce8c95fd9270756319ea58dd
+          for tag in v0.1.0 v0.1.1; do
+            file="LumiSense-${tag}-quickstart.zip"
+            checksum="LumiSense-${tag}-SHA256SUMS.txt"
+            if gh release view "$tag" -R proppro/LumiSense --json assets --jq '.assets[].name' | grep -Fx "$file"; then
+              continue
+            fi
+            curl --fail --silent --show-error --location --retry 3 -O "$source/$tag/$file" -O "$source/$tag/$checksum"
+            sha256sum -c "$checksum"
+            gh release upload "$tag" "$file" -R proppro/LumiSense
+          done
