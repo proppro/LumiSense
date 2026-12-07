@@ -1,19 +1,20 @@
 import { viewport, watchViewport, unwatchViewport } from '../../stores/state';
 import { request, ApiClientError, wait } from '../../services/client';
-import { preferences, newKey, toast } from '../../stores/state';
+import { preferences, savePreferences, newKey, toast } from '../../stores/state';
 import {
   CREDIT_PACKAGES,
   type AccountDto,
   type CreateOrderResponse,
   type CreditCatalogDto,
   type CreditPackage,
+  type CreditOrderDto,
   type LedgerEntryDto,
   type OrderStatusResponse,
   type PaymentProvider,
   type WechatPaymentParams,
 } from '../../../../../packages/contracts/src/index';
 
-type Sheet = '' | 'purchase' | 'paid' | 'ledger';
+type Sheet = '' | 'purchase' | 'paid' | 'ledger' | 'orders';
 interface PackageCard {
   id: string;
   name: string;
@@ -59,6 +60,7 @@ function accountCopy(a: AccountDto) {
   const days = Number.isFinite(since) ? Math.max(1, Math.floor((Date.now() - since) / 86400000) + 1) : 1;
   return {
     accountReady: true,
+    refundDebt: a.refundDebt || 0,
     accountError: '',
     unlimited: !a.creditsEnabled,
     amountText: a.creditsEnabled ? String(a.balance + a.freeRemaining) : '不限',
@@ -96,7 +98,7 @@ function ledgerRows(entries: LedgerEntryDto[]) {
       time: when(e.createdAt),
       icon: look.icon,
       tone: look.tone,
-      deltaText: e.delta > 0 ? '+' + e.delta : e.delta < 0 ? '−' + Math.abs(e.delta) : '免费',
+      deltaText: e.delta > 0 ? '+' + e.delta : e.delta < 0 ? '−' + Math.abs(e.delta) : e.kind === 'free' ? '免费' : '0',
     };
   });
 }
@@ -129,6 +131,7 @@ Page({
     sheet: '' as Sheet,
     loading: true,
     accountReady: false,
+    refundDebt: 0,
     accountError: '',
     unlimited: false,
     amountText: '—',
@@ -146,14 +149,17 @@ Page({
     purchaseEnabled: false,
     ...payCopy('none', false),
     paying: false,
-    paidCredits: 0,
     ledger: [] as ReturnType<typeof ledgerRows>,
     ledgerLoading: false,
     ledgerError: '',
+    orders: [] as Array<CreditOrderDto & { label: string; time: string }>,
+    ordersLoading: false,
+    ordersError: '',
+    checkingOrder: '',
   },
   _epoch: 0,
   _ledgerEpoch: 0,
-  _orderKeys: {} as Record<string, string>,
+  _ordersEpoch: 0,
   onShow() {
     watchViewport(this, true);
     this.getTabBar?.()?.setData({ selected: 2, hidden: !!this.data.sheet });
@@ -219,7 +225,8 @@ Page({
   },
   cardAction() {
     if (this.data.unlimited) this.goCreate();
-    else this.openPurchase();
+    else if (this.data.purchaseEnabled) this.openPurchase();
+    else void this.openOrders();
   },
   openPurchase() {
     this.setSheet({ sheet: 'purchase' });
@@ -236,34 +243,42 @@ Page({
     this.setData({ paying: true });
     try {
       // One idempotency key per package keeps retries on the same pending order.
-      const key = this._orderKeys[card.id] || (this._orderKeys[card.id] = newKey());
+      const keyName = 'purchase:' + card.id;
+      const saved = wx.getStorageSync(keyName);
+      const key = saved?.key || newKey();
+      wx.setStorageSync(keyName, { key, orderId: saved?.orderId });
       const created = await request<CreateOrderResponse>(
         '/api/v1/credits/orders',
         'POST',
         { packageId: card.id },
         key,
       );
+      wx.setStorageSync(keyName, { key, orderId: created.order.id });
       if (created.order.status === 'closed') {
-        delete this._orderKeys[card.id];
+        wx.removeStorageSync(keyName);
         throw new ApiClientError('ORDER_CLOSED', '订单已关闭，请重新购买');
       }
       if (created.order.status === 'pending') {
         if (created.payment) await requestPayment(created.payment);
         else if (created.order.provider === 'mock')
           await request(`/api/v1/credits/orders/${created.order.id}/mock-pay`, 'POST', {});
-        else throw new ApiClientError('PAYMENT_UNAVAILABLE', '购买暂未开放');
+
       }
       const status = await this.confirm(created.order.id);
       if (status.order.status === 'paid') {
-        delete this._orderKeys[card.id];
-        this.setSheet({ sheet: 'paid', paidCredits: status.order.credits, ...accountCopy(status.account) });
+        wx.removeStorageSync(keyName);
+        this.setSheet({ sheet: 'paid', ...accountCopy(status.account) });
       } else {
         this.setSheet({ sheet: '' });
-        wx.showToast({ title: '支付结果确认中，稍后可在使用记录查看', icon: 'none', duration: 3000 });
+        void this.openOrders();
+        wx.showToast({ title: '支付结果确认中，可在订单中查询', icon: 'none', duration: 3000 });
       }
     } catch (e: any) {
       if (e?.code === 'PAYMENT_CANCELLED') wx.showToast({ title: '已取消支付', icon: 'none' });
-      else toast(e);
+      else {
+        toast(e);
+        if (e?.code !== 'ORDER_CLOSED') void this.openOrders();
+      }
     } finally {
       this.setData({ paying: false });
     }
@@ -275,6 +290,51 @@ Page({
       last = await request<OrderStatusResponse>(`/api/v1/credits/orders/${orderId}`);
     }
     return last;
+  },
+  toggleMotion() {
+    const reduceMotion = !this.data.reduceMotion;
+    savePreferences({ reduceMotion });
+    this.setData({ reduceMotion });
+  },
+  async openOrders() {
+    const epoch = ++this._ordersEpoch;
+    this.setSheet({ sheet: 'orders', ordersLoading: true, ordersError: '' });
+    try {
+      const result = await request<{ orders: CreditOrderDto[] }>('/api/v1/credits/orders');
+      if (epoch !== this._ordersEpoch) return;
+      const orders = (result?.orders || []).map(order => {
+        const key = 'purchase:' + order.packageId;
+        if (order.status !== 'pending' && wx.getStorageSync(key)?.orderId === order.id)
+          wx.removeStorageSync(key);
+        return {
+          ...order,
+          label: order.refundedFen ? `已退款 ¥${yuan(order.refundedFen)}`
+            : order.status === 'paid' ? '已支付' : order.status === 'closed' ? '已关闭' : '待确认',
+          time: when(order.createdAt),
+        };
+      });
+      this.setData({ orders });
+    } catch (error: any) {
+      if (epoch === this._ordersEpoch) this.setData({ ordersError: error.message || '订单暂未打开' });
+    } finally {
+      if (epoch === this._ordersEpoch) this.setData({ ordersLoading: false });
+    }
+  },
+  async checkOrder(event: WechatMiniprogram.BaseEvent) {
+    const id = event.currentTarget.dataset.id;
+    if (!id || this.data.checkingOrder) return;
+    this.setData({ checkingOrder: id });
+    try {
+      const result = await request<OrderStatusResponse>('/api/v1/credits/orders/' + id);
+      const key = 'purchase:' + result.order.packageId;
+      if (result.order.status !== 'pending' && wx.getStorageSync(key)?.orderId === id) wx.removeStorageSync(key);
+      this.setData(accountCopy(result.account));
+      if (this.data.sheet === 'orders') await this.openOrders();
+    } catch (error) {
+      toast(error);
+    } finally {
+      this.setData({ checkingOrder: '' });
+    }
   },
   async openLedger() {
     const epoch = ++this._ledgerEpoch;
@@ -298,6 +358,7 @@ Page({
   closeSheet() {
     if (this.data.paying) return;
     this._ledgerEpoch++;
+    this._ordersEpoch++;
     this.setSheet({ sheet: '' });
   },
   noop() {},

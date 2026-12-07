@@ -35,12 +35,18 @@ export class LocalStorage implements ObjectStorage {
 }
 export function storage(c: Config): ObjectStorage {
   if (c.storageDriver === 'local') return new LocalStorage(c.localStoragePath);
-  const client = new S3Client({
-    endpoint: c.s3Endpoint || undefined,
+  const options = {
     region: c.s3Region,
-    forcePathStyle: !!c.s3Endpoint,
     credentials: { accessKeyId: c.s3Key, secretAccessKey: c.s3Secret },
+  };
+  const client = new S3Client({
+    ...options,
+    endpoint: c.s3Endpoint || undefined,
+    forcePathStyle: !!c.s3Endpoint,
   });
+  const signer = c.s3PublicEndpoint
+    ? new S3Client({ ...options, endpoint: c.s3PublicEndpoint, forcePathStyle: true })
+    : client;
   return {
     put: async (key, data, mime) => {
       await client.send(
@@ -56,6 +62,6 @@ export function storage(c: Config): ObjectStorage {
       await client.send(new DeleteObjectCommand({ Bucket: c.s3Bucket, Key: key }));
     },
     signedUrl: (key, ttl) =>
-      getSignedUrl(client, new GetObjectCommand({ Bucket: c.s3Bucket, Key: key }), { expiresIn: ttl }),
+      getSignedUrl(signer, new GetObjectCommand({ Bucket: c.s3Bucket, Key: key }), { expiresIn: ttl }),
   };
 }

@@ -277,7 +277,13 @@ function createHero(canvas, opt) {
   const target = () => (queued >= 0 ? queued : pass ? pass.to : cur);
 
   return {
-    start() { stopped = false; wake(); },
+    start() {
+      stopped = false;
+      if (opt.reduceMotion) {
+        acc = READY;
+        render(acc);
+      } else wake();
+    },
     stop() {
       stopped = true;
       if (raf) canvas.cancelAnimationFrame(raf);
@@ -295,6 +301,12 @@ function createHero(canvas, opt) {
         return true;
       }
       if (i === cur) return false;
+      if (opt.reduceMotion) {
+        cur = i;
+        if (opt.onStyle) opt.onStyle(i);
+        render(acc);
+        return true;
+      }
       if (!offOK) {
         // 不支持离屏画布：不滚了，直接换
         cur = i;
@@ -317,7 +329,7 @@ function createHero(canvas, opt) {
     // 点到别处：毛线球原地蹦两下，提醒「点我」（正在换画风时不蹦）
     nudge() {
       const t = now();
-      if (dead || pass || t < READY || t - nudgeAt < NUDGE) return false;
+      if (opt.reduceMotion || dead || pass || t < READY || t - nudgeAt < NUDGE) return false;
       nudgeAt = t;
       wake();
       return true;
@@ -325,8 +337,13 @@ function createHero(canvas, opt) {
     // 第一次点中毛线球以后，把「点我换个画风」淡掉
     hideHint() {
       if (!hintOn || hintOff >= 0) return;
-      hintOff = now();
-      wake();
+      if (opt.reduceMotion) {
+        hintOn = false;
+        render(acc);
+      } else {
+        hintOff = now();
+        wake();
+      }
     },
     ball: () => ({ x: bx, y: by, r: R }), // 毛线球现在在哪（画布 px）
     target,

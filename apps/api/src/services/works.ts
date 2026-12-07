@@ -93,7 +93,7 @@ export class WorkService {
       p.push(limit + 1);
       const rows = (
         await tx.query(
-          `SELECT * FROM works WHERE ${where}${extra} ORDER BY created_at DESC,id DESC LIMIT $${p.length}`,
+          `SELECT *, created_at::text AS cursor_created_at FROM works WHERE ${where}${extra} ORDER BY created_at DESC,id DESC LIMIT $${p.length}`,
           p,
         )
       ).rows;
@@ -111,7 +111,7 @@ export class WorkService {
       nextCursor:
         more && last
           ? sign(
-              { owner, date, tz, revision: result.revision, createdAt: iso(last.created_at), id: last.id },
+              { owner, date, tz, revision: result.revision, createdAt: last.cursor_created_at, id: last.id },
               this.assets.c.signingSecret,
             )
           : null,

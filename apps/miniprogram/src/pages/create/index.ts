@@ -13,9 +13,10 @@ import {
   privacyHandlers,
   askToBuyCredits,
   openPurchase,
+  formatRetryAt,
 } from '../../stores/state';
 import { request, ApiClientError } from '../../services/client';
-import { uploadPhoto } from '../../services/upload';
+import { uploadPhoto, resumeUpload } from '../../services/upload';
 interface Submission {
   key: string;
   input: {
@@ -24,7 +25,7 @@ interface Submission {
   };
   previewUrl?: string;
 }
-function creditCopy(a: Pick<AccountDto, 'creditsEnabled' | 'freeRemaining' | 'balance'>) {
+function creditCopy(a: Pick<AccountDto, 'creditsEnabled' | 'freeRemaining' | 'balance' | 'purchaseEnabled' | 'freeResetsAt'>) {
   if (!a.creditsEnabled) return { creditHint: '', creditTone: '', creditsLeft: -1 };
   if (a.freeRemaining > 0)
     return {
@@ -34,7 +35,13 @@ function creditCopy(a: Pick<AccountDto, 'creditsEnabled' | 'freeRemaining' | 'ba
     };
   if (a.balance > 0)
     return { creditHint: `剩余 ${a.balance} 次 · 本次生成使用 1 次`, creditTone: 'tone-ok', creditsLeft: a.balance };
-  return { creditHint: '今日免费次数已用完 · 点此购买次数', creditTone: 'tone-warn', creditsLeft: 0 };
+  const resets = formatRetryAt(a.freeResetsAt);
+  return {
+    creditHint: a.purchaseEnabled ? '今日免费次数已用完 · 点此购买次数'
+      : '今日免费次数已用完' + (resets ? ' · ' + resets + ' 刷新' : ''),
+    creditTone: 'tone-warn',
+    creditsLeft: 0,
+  };
 }
 function knownStyle(id: unknown): id is StyleId {
   return typeof id === 'string' && Object.prototype.hasOwnProperty.call(STYLE_COPY, id);
@@ -79,6 +86,9 @@ Page({
     activeJobId: '',
     pendingSubmission: false,
     creditHint: '',
+    purchaseEnabled: false,
+    uploadWaiting: false,
+    previousPhotoAvailable: false,
     creditTone: '',
     creditsLeft: -1,
   },
@@ -99,6 +109,7 @@ Page({
   async onShow() {
     watchViewport(this, false);
     this._visible = true;
+    if (wx.getStorageSync('pendingPhotoUpload') && !this._uploading) void this.retryUpload();
     this._submission = pendingSubmission();
     if (this._submission) saveDraft({ ...this._submission.input, previewUrl: this._submission.previewUrl });
     const refresh = ++this._refresh,
@@ -162,7 +173,7 @@ Page({
     this._selection++;
   },
   async choose() {
-    if (this.data.busy || this._choosing || this._uploading || pendingSubmission()) return;
+    if (this.data.busy || this._choosing || this._uploading || this.data.uploadWaiting || pendingSubmission()) return;
     this._choosing = true;
     let selection = this._selection;
     try {
@@ -184,7 +195,7 @@ Page({
       if (f.size > 10_000_000) throw new Error('照片大小不能超过 10MB');
       selection = ++this._selection;
       this._uploading = true;
-      this.setData({ preview: f.tempFilePath, state: 'uploading', progress: 0, error: '' });
+      this.setData({ preview: f.tempFilePath, state: 'uploading', progress: 0, error: '', uploadWaiting: false });
       const info = await new Promise<WechatMiniprogram.GetImageInfoSuccessCallbackResult>((resolve, reject) =>
         wx.getImageInfo({ src: f.tempFilePath, success: resolve, fail: reject }),
       );
@@ -201,9 +212,12 @@ Page({
       if (e?.errMsg?.includes('cancel')) return;
       if (selection !== this._selection || !this._visible) return;
       this.setData({
-        state: draft().sourceAssetId ? 'ready' : 'uploadFailed',
-        error: e.message || '上传未完成，请重试',
-        preview: draft().previewUrl || this.data.preview,
+        state: 'uploadFailed',
+        uploadWaiting: !!wx.getStorageSync('pendingPhotoUpload'),
+        previousPhotoAvailable: !!draft().sourceAssetId,
+        error: (e.message || '上传未完成，请重试') + (draft().sourceAssetId ? '。可以恢复上一张照片。' : ''),
+        preview: this.data.preview,
+
       });
       toast(e);
     } finally {
@@ -211,28 +225,43 @@ Page({
       this._choosing = false;
     }
   },
+  async retryUpload() {
+    const uploadId = wx.getStorageSync('pendingPhotoUpload');
+    if (!uploadId || this._uploading) return;
+    const selection = ++this._selection;
+    this._uploading = true;
+    this.setData({ state: 'uploading', uploadWaiting: false, progress: 100, error: '' });
+    try {
+      const asset = await resumeUpload(uploadId);
+      if (selection !== this._selection) return;
+      saveDraft({ sourceAssetId: asset.id, previewUrl: asset.previewUrl });
+      if (this._visible) this.setData({ state: 'ready', preview: asset.previewUrl || '' });
+    } catch (error: any) {
+      if (selection === this._selection && this._visible)
+        this.setData({ state: 'uploadFailed', uploadWaiting: !!wx.getStorageSync('pendingPhotoUpload'), previousPhotoAvailable: !!draft().sourceAssetId, error: error.message || '照片检查未完成' });
+    } finally {
+      this._uploading = false;
+    }
+  },
+  usePreviousPhoto() {
+    const previous = draft();
+    if (previous.sourceAssetId && !this._uploading && !this.data.uploadWaiting)
+      this.setData({ state: 'ready', preview: previous.previewUrl || '', error: '' });
+  },
   async loadCredits(current: () => boolean) {
     try {
       const a = await request<AccountDto>('/api/v1/account');
-      if (current() && a && typeof a.balance === 'number') this.setData(creditCopy(a));
+      if (current() && a && typeof a.balance === 'number') this.setData({ ...creditCopy(a), purchaseEnabled: a.purchaseEnabled });
     } catch {
       // The hint is optional; generation remains authoritative on the server.
     }
   },
   creditTap() {
-    if (this.data.creditsLeft === 0) openPurchase();
+    if (this.data.creditsLeft === 0 && this.data.purchaseEnabled) openPurchase();
   },
   openStyle() {
     if (this.data.busy || pendingSubmission()) return;
     this.setData({ sheet: 'style' });
-  },
-  backToStyles() {
-    if (this.data.busy || pendingSubmission()) return;
-    this._selection++;
-    saveDraft({ sourceAssetId: undefined, previewUrl: undefined });
-    const pages = getCurrentPages();
-    if (pages.length > 1 && pages[pages.length - 2].route === 'pages/inspiration/index') wx.navigateBack({ delta: 1 });
-    else wx.switchTab({ url: '/pages/inspiration/index' });
   },
   closeSheet() {
     this.setData({ sheet: '' });
@@ -308,6 +337,7 @@ Page({
           'ASSET_NOT_READY',
           'INVALID_INPUT',
           'RATE_LIMITED',
+          'USER_CREATION_LIMIT',
           'ACTIVE_JOB_EXISTS',
           'CREDITS_REQUIRED',
         ].includes(e.code)
@@ -317,8 +347,10 @@ Page({
         saveDraft({ activeJobId: e.details.jobId });
         this.setData({ activeJobId: e.details.jobId });
       } else if (e instanceof ApiClientError && e.code === 'CREDITS_REQUIRED') {
-        this.setData(creditCopy({ creditsEnabled: true, freeRemaining: 0, balance: 0 }));
-        askToBuyCredits(e.message);
+        const purchaseEnabled = e.details?.purchaseEnabled !== false;
+        this.setData({ ...creditCopy({ creditsEnabled: true, freeRemaining: 0, balance: 0, purchaseEnabled,
+          freeResetsAt: e.details?.retryAt }), purchaseEnabled });
+        askToBuyCredits(e.message, e.details);
       } else {
         this.setData({ error: (e as Error).message });
         toast(e);

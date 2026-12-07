@@ -65,6 +65,8 @@ export async function downloadImage(url: string) {
       target = new URL(location, u).href;
       continue;
     }
+    if ([401, 403, 404, 410].includes(r.status))
+      throw new ProviderError('PROVIDER_RESULT_EXPIRED', '画作暂存地址已失效，请重新创作');
     if (!r.ok) throw new ProviderError('PROVIDER_DOWNLOAD', '画作下载暂未完成', false, true);
     if (Number(r.headers.get('content-length') || 0) > 20_000_000)
       throw new ProviderError('PROVIDER_INVALID_IMAGE', '生成图片过大');

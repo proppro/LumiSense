@@ -1,9 +1,11 @@
 import 'dotenv/config';
+import { IANAZone } from 'luxon';
 import { resolve } from 'node:path';
 export interface Config {
   env: string;
   port: number;
   baseUrl: string;
+  trustedProxies: string[];
   databaseUrl: string;
   localDbPath: string;
   localStoragePath: string;
@@ -23,6 +25,7 @@ export interface Config {
   userDailyLimit: number;
   globalDailyLimit: number;
   s3Endpoint: string;
+  s3PublicEndpoint: string;
   s3Region: string;
   s3Bucket: string;
   s3Key: string;
@@ -36,6 +39,8 @@ export interface Config {
   wechatPayPrivateKey: string;
   wechatPayApiV3Key: string;
   wechatPayNotifyUrl: string;
+  wechatPayPlatformKey: string;
+  wechatPayPlatformSerial: string;
 }
 export function loadConfig(overrides: Partial<Config> = {}): Config {
   const e = process.env,
@@ -45,7 +50,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
   const c: Config = {
     env,
     port: Number(e.API_PORT || 3000),
-    baseUrl: e.PUBLIC_BASE_URL || 'http://127.0.0.1:3000',
+    baseUrl: (e.PUBLIC_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, ''),
+    trustedProxies: (e.TRUSTED_PROXIES || '').split(',').map(value => value.trim()).filter(Boolean),
     databaseUrl: e.DATABASE_URL || '',
     localDbPath: resolve(e.LOCAL_DB_PATH || '.local/postgres'),
     localStoragePath: resolve(e.LOCAL_STORAGE_PATH || '.local/objects'),
@@ -66,13 +72,14 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     userDailyLimit: Number(e.USER_DAILY_LIMIT || 20),
     globalDailyLimit: Number(e.GLOBAL_DAILY_LIMIT || 200),
     s3Endpoint: e.STORAGE_ENDPOINT || '',
+    s3PublicEndpoint: e.STORAGE_PUBLIC_ENDPOINT || '',
     s3Region: e.STORAGE_REGION || 'us-east-1',
     s3Bucket: e.STORAGE_BUCKET || 'lumisense',
     s3Key: e.STORAGE_ACCESS_KEY || '',
     s3Secret: e.STORAGE_SECRET_KEY || '',
     // Paid generation credits. Tests keep the historical unlimited behaviour unless enabled explicitly.
     creditsEnabled: env === 'test' ? false : bool('CREDITS_ENABLED', true),
-    freeDailyCredits: Math.max(0, Number(e.FREE_DAILY_CREDITS ?? 3)),
+    freeDailyCredits: Number(e.FREE_DAILY_CREDITS ?? 3),
     creditsTimeZone: e.CREDITS_TIME_ZONE || 'Asia/Shanghai',
     paymentProvider:
       env === 'test'
@@ -89,6 +96,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     wechatPayPrivateKey: e.WECHAT_PAY_PRIVATE_KEY || e.WECHAT_PAY_PRIVATE_KEY_PATH || '',
     wechatPayApiV3Key: e.WECHAT_PAY_API_V3_KEY || '',
     wechatPayNotifyUrl: e.WECHAT_PAY_NOTIFY_URL || '',
+    wechatPayPlatformKey: e.WECHAT_PAY_PLATFORM_PUBLIC_KEY || e.WECHAT_PAY_PLATFORM_PUBLIC_KEY_PATH || '',
+    wechatPayPlatformSerial: e.WECHAT_PAY_PLATFORM_SERIAL || '',
     ...overrides,
   };
   if (
@@ -105,6 +114,20 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     );
   if (c.env === 'production' && c.paymentProvider === 'mock')
     throw new Error('Mock payments are only available outside production');
+  if (c.env === 'production') {
+    if (!c.wechatAppId.trim() || !c.wechatSecret.trim() || !httpsUrl(c.baseUrl))
+      throw new Error('Production requires WECHAT_APP_ID, WECHAT_APP_SECRET and a public HTTPS PUBLIC_BASE_URL');
+    if (c.signingSecret === c.encryptionSecret)
+      throw new Error('Production requires different asset signing and result encryption secrets');
+    if (![c.s3Region, c.s3Bucket, c.s3Key, c.s3Secret].every(value => value.trim()) ||
+        (c.s3Endpoint && !httpsUrl(c.s3Endpoint, !!c.s3PublicEndpoint)) ||
+        (c.s3PublicEndpoint && !httpsUrl(c.s3PublicEndpoint)))
+      throw new Error('Production requires S3 credentials, region, bucket and HTTPS for a custom storage endpoint');
+  }
+  if (!IANAZone.isValidZone(c.creditsTimeZone) ||
+      ![c.freeDailyCredits, c.maxRetries].every(value => Number.isSafeInteger(value) && value >= 0) ||
+      ![c.userDailyLimit, c.globalDailyLimit, c.providerTimeout].every(value => Number.isSafeInteger(value) && value > 0))
+    throw new Error('Invalid credits time zone, limits or provider timeout');
   if (
     c.paymentProvider === 'wechat' &&
     (!c.wechatAppId ||
@@ -112,14 +135,25 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       !c.wechatPaySerial ||
       !c.wechatPayPrivateKey ||
       Buffer.byteLength(c.wechatPayApiV3Key) !== 32 ||
-      !/^https:\/\//.test(c.wechatPayNotifyUrl))
+      !httpsUrl(c.wechatPayNotifyUrl, true) ||
+      !c.wechatPayPlatformKey || !c.wechatPayPlatformSerial)
   )
     throw new Error(
-      'WeChat Pay requires WECHAT_APP_ID, merchant id, certificate serial, private key, a 32-byte APIv3 key and an https notify URL',
+      'WeChat Pay requires WECHAT_APP_ID, merchant id, certificate serial, private key, a 32-byte APIv3 key an HTTPS notify URL and the WeChat platform verification key and serial',
     );
   if (c.env === 'production' && c.generationEnabled && !c.arkKey)
     throw new Error('ARK_API_KEY is required before production generation');
   return c;
+}
+
+function httpsUrl(value: string, allowPrivate = false) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash &&
+      (allowPrivate || !/^(?:localhost|.*\.localhost|127\.|0\.|\[::1\]$)/i.test(url.hostname));
+  } catch {
+    return false;
+  }
 }
 
 function productionSecret(value: string) {

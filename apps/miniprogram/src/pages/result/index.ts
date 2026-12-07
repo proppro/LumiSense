@@ -98,13 +98,14 @@ Page({
           'RESOURCE_NOT_FOUND',
           'INVALID_INPUT',
           'RATE_LIMITED',
+          'USER_CREATION_LIMIT',
           'CREDITS_REQUIRED',
         ].includes(e.code)
       ) {
         wx.removeStorageSync('regenerate:' + this.data.workId);
         this._regenerateIntent = null;
       }
-      if (e instanceof ApiClientError && e.code === 'CREDITS_REQUIRED') askToBuyCredits(e.message);
+      if (e instanceof ApiClientError && e.code === 'CREDITS_REQUIRED') askToBuyCredits(e.message, e.details);
       else toast(e);
     } finally {
       this.setData({ busy: false });

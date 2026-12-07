@@ -14,8 +14,7 @@ export interface Draft {
 }
 export function preferences(): Preferences {
   const saved = wx.getStorageSync('preferences') as Partial<Preferences>;
-  // Display settings were removed; ignore any old saved reduce-motion choice so animations always play.
-  return { timeZone: '', autoTimeZone: true, photoConsent: false, ...saved, reduceMotion: false };
+  return { timeZone: '', autoTimeZone: true, photoConsent: false, reduceMotion: false, ...saved };
 }
 export function savePreferences(p: Partial<Preferences>) {
   wx.setStorageSync('preferences', { ...preferences(), ...p });
@@ -84,18 +83,32 @@ export function openPurchase() {
   wx.setStorageSync('openPurchase', true);
   wx.switchTab({ url: '/pages/profile/index' });
 }
-export function askToBuyCredits(message?: string) {
+export function formatRetryAt(value: unknown) {
+  const retry = typeof value === 'string' ? new Date(value) : null;
+  return retry && Number.isFinite(retry.getTime()) ? retry.toLocaleString() : '';
+}
+export function askToBuyCredits(message?: string, details?: Record<string, unknown>) {
+  const enabled = details?.purchaseEnabled !== false;
+  const retryAt = formatRetryAt(details?.retryAt);
+  const content = message || '今日免费次数已用完，购买次数后即可继续创作。';
+
   wx.showModal({
     title: '生成次数不足',
-    content: message || '今日免费次数已用完，购买次数后即可继续创作。',
-    confirmText: '去购买',
+    content: retryAt && !enabled ? content + '。下次刷新 ' + retryAt : content,
+    confirmText: enabled ? '去购买' : '知道了',
+    showCancel: enabled,
     cancelText: '稍后',
     success: (r) => {
-      if (r.confirm) openPurchase();
+      if (enabled && r.confirm) openPurchase();
     },
   });
 }
 export function toast(e: any) {
+  const retryAt = formatRetryAt(e?.details?.retryAt);
+  if (retryAt) {
+    wx.showModal({ title: '请稍后再试', content: (e?.message || '操作暂不可用') + '。可再试时间 ' + retryAt, showCancel: false });
+    return;
+  }
   wx.showToast({ title: e?.message || '操作未完成，请重试', icon: 'none', duration: 2500 });
 }
 // Every page that invokes a privacy API must offer a visible way to settle it.

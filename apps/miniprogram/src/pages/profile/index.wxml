@@ -2,7 +2,7 @@
   <view class="profile-head hero"><view class="avatar"><view class="icon i-person-fill"></view></view><view class="head-copy"><view class="head-name">映感创作者</view><view class="head-meta">{{roomy?joinText:metaText}}</view></view></view>
   <view class="credit-card rise d1">
     <view class="card-top"><view class="card-label"><view class="icon i-sparkles-fill"></view><text>{{unlimited?'当前版本':'可用生成次数'}}</text></view><text class="card-brand">LUMISENSE</text></view>
-    <view class="card-body"><view class="card-amount"><text class="amount-num {{loading&&!accountReady?'amount-wait':''}}">{{amountText}}</text><text class="amount-unit">次</text></view><button class="card-buy" bindtap="cardAction">{{unlimited?'去创作':'购买次数'}}</button></view>
+    <view class="card-body"><view class="card-amount"><text class="amount-num {{loading&&!accountReady?'amount-wait':''}}">{{amountText}}</text><text class="amount-unit">次</text></view><button class="card-buy" bindtap="cardAction">{{unlimited?'去创作':purchaseEnabled?'购买次数':'查看订单'}}</button></view>
     <button wx:if="{{accountError}}" class="card-line card-retry" bindtap="load"><view class="icon i-refresh"></view>{{accountError}}</button><view wx:elif="{{unlimited}}" class="card-line">创作暂不计次，尽情尝试</view><view wx:else class="card-line"><view class="dot dot-paid"></view><text>{{paidText}}</text><view wx:if="{{showFree}}" class="dot dot-free"></view><text wx:if="{{showFree}}">{{freeText}}</text></view>
   </view>
   <view wx:if="{{roomy}}" class="stats rise d2"><view class="stat" hover-class="pressed" hover-stay-time="60" bindtap="openWorks"><view class="stat-icon tone-peach"><view class="icon i-stack-fill"></view></view><view class="stat-copy"><view class="stat-value">{{worksText}}<text class="stat-unit">件</text></view><view class="stat-label">我的作品</view></view></view><view class="stat" hover-class="pressed" hover-stay-time="60" bindtap="openLedger"><view class="stat-icon tone-lilac"><view class="icon i-sparkles-fill"></view></view><view class="stat-copy"><view class="stat-value">{{generatedText}}<text class="stat-unit">次</text></view><view class="stat-label">累计生成</view></view></view></view>
@@ -11,7 +11,7 @@
     <button class="sheet-option menu-row sep" bindtap="openPrivacy"><view class="menu-icon tone-sky"><view class="icon i-shield"></view></view><text class="menu-label">隐私保护指引</text><view class="icon menu-chevron i-chevron-right"></view></button>
     <button class="sheet-option menu-row sep" open-type="contact"><view class="menu-icon tone-rose"><view class="icon i-bubble"></view></view><text class="menu-label">联系客服</text><view class="icon menu-chevron i-chevron-right"></view></button>
   </view>
-  <view class="caption profile-foot">生成成功才计次 · 失败不扣次数</view>
+  <view class="caption profile-foot"><text class="text-action" bindtap="toggleMotion" aria-role="switch" aria-checked="{{reduceMotion}}">减少动态效果 {{reduceMotion?'开启':'关闭'}}</text></view>
 </view>
 <view wx:if="{{sheet==='purchase'}}" class="sheet-shade {{frameClass}}" style="{{frameStyle}}" bindtap="closeSheet"><view class="sheet purchase-sheet" catchtap="noop">
   <view class="sheet-title">购买生成次数</view><view class="sheet-sub">选择适合你的次数包，生成成功才扣次。</view>
@@ -19,12 +19,21 @@
   <button class="primary pay-button" bindtap="pay" loading="{{paying}}" disabled="{{!payReady||paying}}">{{payLabel}}</button>
   <view class="pay-note"><view class="icon i-lock"></view><text>{{payNote}}</text></view>
 </view></view>
-<view wx:if="{{sheet==='paid'}}" class="sheet-shade {{frameClass}}" style="{{frameStyle}}" bindtap="closeSheet"><view class="sheet paid-sheet" catchtap="noop"><view class="paid-badge"><view class="icon i-check"></view></view><view class="sheet-title">购买成功</view><view class="paid-sub">已到账 {{paidCredits}} 次，现在共有 {{amountText}} 次可用。</view><view class="actions-row"><button class="secondary" bindtap="closeSheet">完成</button><button class="primary" bindtap="goCreate">去创作</button></view></view></view>
+<view wx:if="{{sheet==='paid'}}" class="sheet-shade {{frameClass}}" style="{{frameStyle}}" bindtap="closeSheet"><view class="sheet paid-sheet" catchtap="noop"><view class="paid-badge"><view class="icon i-check"></view></view><view class="sheet-title">购买成功</view><view class="paid-sub">订单已确认，现在共有 {{amountText}} 次可用。</view><view class="actions-row"><button class="secondary" bindtap="closeSheet">完成</button><button class="primary" bindtap="goCreate">去创作</button></view></view></view>
 <view wx:if="{{sheet==='ledger'}}" class="sheet-shade {{frameClass}}" style="{{frameStyle}}" bindtap="closeSheet"><view class="sheet ledger-sheet" catchtap="noop">
-  <view class="sheet-title">使用记录</view><view class="sheet-sub">最近 30 条次数变动</view>
+  <view class="sheet-title">使用记录</view><view class="sheet-sub">最近 30 条次数变动</view><button class="text-action" bindtap="openOrders">购买订单</button>
   <view wx:if="{{ledgerLoading}}" class="ledger-state"><view class="spinner"></view></view>
   <view wx:elif="{{ledgerError}}" class="notice"><text class="notice-text">{{ledgerError}}</text><button class="text-action" bindtap="openLedger">重试</button></view>
   <view wx:elif="{{ledger.length===0}}" class="ledger-state"><view class="ledger-empty-icon"><view class="icon i-clock"></view></view><view class="ledger-empty-title">还没有记录</view><view class="caption">创作成功或购买次数后，会显示在这里。</view></view>
   <scroll-view wx:else scroll-y class="ledger-scroll"><view class="group"><view wx:for="{{ledger}}" wx:key="id" class="ledger-row {{index?'sep':''}}"><view class="ledger-icon {{item.tone}}"><view class="icon i-{{item.icon}}"></view></view><view class="option-main"><text class="ledger-label">{{item.label}}</text><text class="option-sub">{{item.time}}</text></view><text class="ledger-delta {{item.tone}}">{{item.deltaText}}</text></view></view></scroll-view>
+  <button class="secondary sheet-close" bindtap="closeSheet">完成</button>
+</view></view>
+<view wx:if="{{sheet==='orders'}}" class="sheet-shade {{frameClass}}" style="{{frameStyle}}" bindtap="closeSheet"><view class="sheet ledger-sheet" catchtap="noop">
+  <view class="sheet-title">购买订单</view>
+  <view wx:if="{{refundDebt}}" class="sheet-sub">退款尚需扣回 {{refundDebt}} 次，将从后续购买次数抵扣</view>
+  <view wx:if="{{ordersLoading}}" class="ledger-state"><view class="spinner"></view></view>
+  <view wx:elif="{{ordersError}}" class="notice"><text class="notice-text">{{ordersError}}</text><button class="text-action" bindtap="openOrders">重试</button></view>
+  <view wx:elif="{{!orders.length}}" class="ledger-state">还没有购买订单</view>
+  <scroll-view wx:else scroll-y class="ledger-scroll"><view wx:for="{{orders}}" wx:key="id" class="ledger-row"><view class="option-main"><text class="ledger-label">{{item.credits}} 次 · {{item.label}}</text><text class="option-sub">{{item.time}}</text></view><button wx:if="{{item.status==='pending'}}" class="text-action" bindtap="checkOrder" data-id="{{item.id}}" disabled="{{checkingOrder}}">确认支付</button></view></scroll-view>
   <button class="secondary sheet-close" bindtap="closeSheet">完成</button>
 </view></view>

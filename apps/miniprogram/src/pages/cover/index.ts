@@ -2,7 +2,7 @@
 // （线稿 → 水彩 → 蜡笔 → 像素 → 水墨 → 线稿 …）。不点不换。
 // 标题里「入画」下面的色块，会跟着毛线球滚回来的方向，刷成新画风的颜色。切到后台时动画停下省电。
 // 画面绘制在 ./art（移植自首页动画设计稿）。
-import { viewport, watchViewport, unwatchViewport } from '../../stores/state';
+import { viewport, watchViewport, unwatchViewport, preferences } from '../../stores/state';
 import { STYLES } from './art/styles';
 import { createHero } from './art/hero';
 
@@ -22,6 +22,7 @@ Page({
   data: {
     ...viewport(),
     brand: BRAND,
+    reduceMotion: false,
     ready: false, // 小猫画好了 → 文案和按钮浮现
     cur: 0, // 当前画风
     tintFrom: STYLES[0].tint as string, // 色块：底下那层（旧颜色）
@@ -80,6 +81,7 @@ Page({
         dpr: Math.min(this._pixelRatio, 3),
         top: this._top,
         hint: !this._hintSeen,
+        reduceMotion: this.data.reduceMotion,
         onReveal: () => this.reveal(),
         onStyle: (i: number) => this.onStyle(i),
       });
@@ -100,6 +102,16 @@ Page({
   onShow() {
     watchViewport(this, false);
     this._hidden = false;
+    const reduceMotion = preferences().reduceMotion;
+    if (reduceMotion !== this.data.reduceMotion) {
+      if (this._hero) {
+        this._hero.destroy();
+        this._hero = null;
+        this.setData({ reduceMotion }, () => this.onReady());
+        return;
+      }
+      this.setData({ reduceMotion });
+    }
     if (!this._hero) return;
     this._hero.start();
   },
@@ -130,6 +142,10 @@ Page({
   // 把上层收回，画布动画占着线程时动画会晚开始，被定时器半路收掉，「入画」下面就剩两种颜色。
   // 底层换成眼下看起来的颜色（上一笔刷过一半就算新颜色），上层换成新颜色从左边重新刷，刷完就停在那里。
   paintMark(color: string) {
+    if (this.data.reduceMotion) {
+      this.setData({ tintFrom: color, tintTo: color, sweep: '' });
+      return;
+    }
     const d = this.data,
       halfway = !d.sweep || Date.now() - this._sweepAt >= SWEEP / 2;
     this._sweepAt = Date.now();

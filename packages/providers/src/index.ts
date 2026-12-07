@@ -30,15 +30,20 @@ export function refreshGenerationConfig(
   config: AnyGenerationConfig,
   seed: number,
   size?: { width?: unknown; height?: unknown },
+  model = config.model,
 ): AnyGenerationConfig {
   return {
-    ...seedreamConfig(config.style, { seedreamModel: config.model }, seed, size),
+    ...seedreamConfig(config.style, { seedreamModel: model }, seed, size),
     response_format: config.response_format,
     watermark: config.watermark,
   };
 }
 export function isCurrentGenerationConfig(config: AnyGenerationConfig) {
-  return isSeedreamStyle(config.style) && config.promptVersion === SEEDREAM_STYLES[config.style].promptVersion;
+  if (!isSeedreamStyle(config.style)) return false;
+  const spec = SEEDREAM_STYLES[config.style];
+  return config.promptVersion === spec.promptVersion &&
+    config.reference === spec.reference && config.outputTreatment === spec.outputTreatment;
+
 }
 export function validGenerationConfig(config: any) {
   return (

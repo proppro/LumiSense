@@ -40,11 +40,14 @@
     </view>
   </view>
   <view wx:if="{{error}}" class="notice connection"><text>{{error}}</text><button class="text-action" bindtap="refresh">重新连接</button></view>
-  <view wx:if="{{job.status==='failed'||job.status==='outcome_unknown'}}" class="notice failure">
+  <view wx:if="{{workRemoved}}" class="notice failure"><text>这件作品已从作品库移除。</text><button class="secondary" bindtap="openLibrary">返回作品库</button></view>
+  <view wx:elif="{{job.status==='failed'||job.status==='outcome_unknown'}}" class="notice failure">
     <view class="failure-message"><view class="icon i-info"></view><text>{{job.error.message}}</text></view>
     <view class="actions-row">
-      <button wx:if="{{job.error.code!=='PROVIDER_TEXT_REJECTED'}}" class="primary" bindtap="retry" loading="{{busy}}" disabled="{{busy}}">重新创作</button>
-      <button class="secondary" bindtap="changePhoto" disabled="{{busy}}">{{job.error.code==='PROVIDER_TEXT_REJECTED'?'返回更换样式':'返回更换照片'}}</button>
+      <button wx:if="{{job.status==='outcome_unknown'||job.error.retryable}}" class="primary" bindtap="retry" loading="{{busy}}" disabled="{{busy}}">重新创作</button>
+      <button wx:if="{{job.status==='outcome_unknown'}}" class="secondary" bindtap="abandon" disabled="{{busy}}">放弃本次</button>
+      <button wx:elif="{{job.error.code==='PROVIDER_AUTH'||job.error.code==='PROVIDER_BALANCE'||job.error.code==='PROVIDER_PARAMETERS'||job.error.code==='JOB_ABANDONED'}}" class="secondary" bindtap="openLibrary">返回作品库</button>
+      <button wx:else class="secondary" bindtap="changePhoto" disabled="{{busy}}">{{job.error.code==='PROVIDER_TEXT_REJECTED'?'返回更换样式':'返回更换照片'}}</button>
     </view>
   </view>
   <view wx:else class="spring-foot" bindtap="openWork" aria-role="{{done?'button':'text'}}">

@@ -38,15 +38,19 @@ async function photoReference(normalized: Buffer) {
 }
 export async function validateGenerated(data: Buffer) {
   if (data.length > 20_000_000) throw new AppError('PROVIDER_INVALID_IMAGE', '生成图片过大', 502);
-  const meta = await sharp(data, { limitInputPixels: 40_000_000 }).metadata();
-  if (!meta.width || !meta.height || !['jpeg', 'png', 'webp'].includes(meta.format || ''))
-    throw new AppError('PROVIDER_INVALID_IMAGE', '生成图片无法读取', 502);
-  return sharp(data, { limitInputPixels: 40_000_000 })
-    .rotate()
-    .flatten({ background: TEMPLATE.paper })
-    .toColourspace('srgb')
-    .jpeg({ quality: 94 })
-    .toBuffer();
+  try {
+    const meta = await sharp(data, { limitInputPixels: 40_000_000 }).metadata();
+    if (!meta.width || !meta.height || !['jpeg', 'png', 'webp'].includes(meta.format || ''))
+      throw new Error('Invalid generated image metadata');
+    return await sharp(data, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .flatten({ background: TEMPLATE.paper })
+      .toColourspace('srgb')
+      .jpeg({ quality: 94 })
+      .toBuffer();
+  } catch {
+    throw new AppError('PROVIDER_INVALID_IMAGE', '生成图片无法读取，请重新创作', 502);
+  }
 }
 /**
  * Painting-only output. The provider returns its closest preset ratio; trim that small difference

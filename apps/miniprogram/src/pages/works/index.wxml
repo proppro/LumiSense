@@ -3,6 +3,7 @@
   <view class="month-row"><picker mode="date" fields="month" value="{{month}}" bindchange="monthChange"><view class="pill"><view class="icon i-calendar"></view>{{monthLabel||'选择月份'}}<view class="icon i-chevron-down"></view></view></picker><button class="text-action refresh" bindtap="load" disabled="{{loading}}"><view class="icon i-refresh"></view>刷新</button></view>
   <picker wx:if="{{zoneRequired}}" range="{{zones}}" value="{{zoneIndex}}" bindchange="chooseZone"><view class="notice"><text class="notice-text">请选择作品显示时区</text><view class="icon i-chevron-down"></view></view></picker>
   <view wx:if="{{activeJobId}}" class="notice live" bindtap="resume"><view class="live-dot"></view><text class="notice-text">有作品正在创作 · 查看</text><view class="icon i-chevron-right"></view></view>
+  <view wx:elif="{{failedJobId}}" class="notice" bindtap="resume"><text class="notice-text">上次创作未完成 · 查看</text><view class="icon i-chevron-right"></view></view>
   <view wx:if="{{loading&&groups.length===0||error||!loading&&!zoneRequired&&groups.length===0}}" class="state-region">
     <state-panel wx:if="{{loading&&groups.length===0}}" loading title="整理你的作品"/><state-panel wx:elif="{{error}}" icon="info" title="作品暂未打开" message="{{error}}" action="重试" bindaction="load"/><state-panel wx:else icon="stack" title="这一月，还没有作品" message="从一张照片开始，收下今天的喜欢。" action="开始创作" bindaction="create"/>
   </view>

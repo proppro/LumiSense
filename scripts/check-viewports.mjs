@@ -1,29 +1,9 @@
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { homedir } from 'node:os';
+import { chromium } from 'playwright';
 import { deviceProfiles } from './device-profiles.mjs';
 
-let playwright;
-try {
-  playwright = createRequire(import.meta.url)('playwright');
-} catch {
-  const dir =
-    process.env.LUMI_PLAYWRIGHT_DIR ||
-    join(homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
-  playwright = createRequire(join(dir, '..', 'package.json'))('playwright');
-}
-const browserPath =
-  process.env.LUMI_BROWSER_PATH ||
-  [
-    join(
-      process.env['ProgramFiles(x86)'] || 'C:/Program Files (x86)',
-      'Microsoft/Edge/Application/msedge.exe',
-    ),
-    join(process.env.ProgramFiles || 'C:/Program Files', 'Google/Chrome/Application/chrome.exe'),
-  ].find(existsSync);
 const output = resolve(process.env.LUMI_CHECK_OUTPUT || '.local/viewport-check');
 await mkdir(output, { recursive: true });
 const work = {
@@ -81,6 +61,10 @@ function fixture(path) {
       freeDaily: 3,
     };
   if (path.endsWith('/credits/ledger')) return { entries: ledger };
+  if (path.endsWith('/credits/orders')) return { orders: [
+    { id: 'pending-order', packageId: 'popular', credits: 35, status: 'pending', createdAt: account.memberSince },
+    { id: 'paid-order', packageId: 'starter', credits: 10, status: 'paid', createdAt: account.memberSince },
+  ] };
   if (path.endsWith('/styles')) return { generationEnabled: false, notice: '创作服务配置完成后开放生成' };
   if (path.endsWith('/auth/dev'))
     return { token: 'layout-only-token', expiresAt: new Date(Date.now() + 3600000).toISOString() };
@@ -169,7 +153,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
-const browser = await playwright.chromium.launch({ headless: true, executablePath: browserPath });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.LUMI_BROWSER_PATH });
 const results = [];
 try {
   const selectedDevices = process.env.LUMI_CHECK_DEVICES?.split(',');
@@ -236,13 +220,16 @@ try {
       ['purchase-sheet', 'pages/profile/index'],
       ['paid-sheet', 'pages/profile/index'],
       ['ledger-sheet', 'pages/profile/index'],
+      ['orders-sheet', 'pages/profile/index'],
     ];
     for (const [name, route] of scenarios) {
       if (selectedScenarios && !selectedScenarios.includes(name)) continue;
       await page.evaluate((route) => window.lumiNavigate(route), route);
       await page.waitForTimeout(80);
       if (['crayon-style', 'oilpaint-style', 'tag-style', 'tile-style', 'newspaper-style', 'gentle-sign-style', 'comic-angel-style', 'red-masthead-style', 'sugar-rush-style', 'sketch-diary-style', 'geometric-storybook-style'].includes(name))
-        await page.locator(`.style-tile[data-style="${name.replace('-style', '')}"]`).scrollIntoViewIfNeeded();
+        await page.locator(`.style-tile[data-style="${name.replace('-style', '')}"]`).evaluate(element => {
+          element.scrollIntoView({ block: 'nearest' });
+        });
       if (route === 'pages/cover/index') await page.locator('.home-in').waitFor();
       if (name === 'cover-start') {
         await page.locator('.home-cta').click();
@@ -271,6 +258,7 @@ try {
         if (name === 'purchase-sheet') p.openPurchase();
         if (name === 'paid-sheet') p.setData({ sheet: 'paid', paidCredits: 35 });
         if (name === 'ledger-sheet') await p.openLedger();
+        if (name === 'orders-sheet') await p.openOrders();
         if (name === 'result-image-error')
           p.setData({ work: { ...p.data.work, paintingUrl: '/assets/missing.jpg' } });
       }, name);
@@ -325,7 +313,7 @@ try {
             const b = button.getBoundingClientRect(),
               style = getComputedStyle(button);
             if (!b.width || !b.height || style.display === 'none' || style.visibility === 'hidden') continue;
-            const scroll = button.closest('.style-options');
+            const scroll = button.closest('.style-options, .ledger-scroll');
             if (scroll) {
               const clip = scroll.getBoundingClientRect();
               // Native scroll-view deliberately contains options outside its visible area.

@@ -94,7 +94,15 @@ export async function request<T = any>(
     }
     throw e;
   }
-  return localImages(body);
+  const isAsset = path.startsWith('/api/v1/assets/');
+  const isWork = method === 'GET' && /^\/api\/v1\/works\/[^/?]+$/.test(path);
+  if (body && (isAsset || isWork) && lanImagesEnabled()) {
+    const resource = body as unknown as { id?: string; previewUrl?: string; paintingUrl?: string; compositeUrl?: string };
+    const field = resource.previewUrl ? 'previewUrl' : resource.paintingUrl ? 'paintingUrl' : 'compositeUrl';
+    const url = resource[field];
+    if (url && resource.id) resource[field] = await imagePath(url, resource.id + ':' + field);
+  }
+  return body;
 }
 let realDevice: boolean | undefined;
 function onRealDevice() {
@@ -107,44 +115,29 @@ function onRealDevice() {
     }
   return realDevice;
 }
-const downloads = new Map<string, Promise<string>>();
-function download(url: string) {
-  let p = downloads.get(url);
-  if (!p) {
-    p = new Promise<string>((resolve) =>
+export function lanImagesEnabled() {
+  return API_BASE.startsWith('http://') && onRealDevice();
+}
+const downloads = new Map<string, { until: number; promise: Promise<string> }>();
+export function imagePath(url: string, key = url) {
+  if (!lanImagesEnabled() || !url?.startsWith('http://')) return Promise.resolve(url);
+  const cached = downloads.get(key);
+  if (cached && cached.until > Date.now()) return cached.promise;
+  const entry = {
+    until: Date.now() + 300000,
+    promise: new Promise<string>(resolve => {
       wx.downloadFile({
         url,
-        success: (r) => resolve(r.statusCode === 200 ? r.tempFilePath : url),
+        success: response => resolve(response.statusCode === 200 ? response.tempFilePath : url),
         fail: () => resolve(url),
-      }),
-    );
-    downloads.set(url, p);
-    if (downloads.size > 200) downloads.delete(downloads.keys().next().value!);
-  }
-  return p;
-}
-/**
- * Local debugging only: on a phone, <image> does not load plain-http LAN addresses, while
- * wx.downloadFile does. Image URLs (`…Url` fields) are fetched to temporary files first.
- * HTTPS (production), the developer tool and the browser preview are left untouched.
- */
-async function localImages<T>(value: T): Promise<T> {
-  if (!API_BASE.startsWith('http://') || !onRealDevice()) return value;
-  const walk = async (v: any): Promise<any> => {
-    if (Array.isArray(v)) return Promise.all(v.map(walk));
-    if (!v || typeof v !== 'object') return v;
-    const out: any = {};
-    await Promise.all(
-      Object.keys(v).map(async (k) => {
-        const x = v[k];
-        out[k] =
-          typeof x === 'string' && /Url$/.test(k) && k !== 'uploadUrl' && x.startsWith('http://')
-            ? await download(x)
-            : await walk(x);
-      }),
-    );
-    return out;
+      });
+    }),
   };
-  return walk(value);
+  downloads.set(key, entry);
+  if (downloads.size > 200) downloads.delete(downloads.keys().next().value!);
+  void entry.promise.then(path => {
+    if (path === url && downloads.get(key) === entry) downloads.delete(key);
+  });
+  return entry.promise;
 }
 export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

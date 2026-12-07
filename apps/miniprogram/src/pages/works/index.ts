@@ -1,4 +1,4 @@
-import { request } from '../../services/client';
+import { request, imagePath, lanImagesEnabled } from '../../services/client';
 import {
   timeZone,
   currentMonth,
@@ -24,6 +24,7 @@ Page({
     error: '',
     reduceMotion: false,
     activeJobId: '',
+    failedJobId: '',
     zoneRequired: false,
     zones: TIME_ZONES,
     zoneIndex: 0,
@@ -77,6 +78,7 @@ Page({
       error: '',
       ...(period !== this._loadedPeriod ? { groups: [], visibleGroups: [] } : {}),
     });
+    void this.loadJobs(epoch);
     try {
       const data = await request<GroupResponse>(
         '/api/v1/works/groups?month=' +
@@ -94,13 +96,24 @@ Page({
         })),
       });
       this.paginate(this._anchorDate);
-      const j = await request<JobDto | null>('/api/v1/generations?scope=active');
-      if (epoch !== this._epoch) return;
-      this.setData({ activeJobId: j?.id || '' });
+
     } catch (e) {
       if (epoch === this._epoch) this.setData({ error: (e as Error).message });
     } finally {
       if (epoch === this._epoch) this.setData({ loading: false });
+    }
+  },
+  async loadJobs(epoch: number) {
+    try {
+      const job = await request<JobDto | null>('/api/v1/generations?scope=active');
+      if (epoch !== this._epoch) return;
+      this.setData({ activeJobId: job?.id || '', failedJobId: '' });
+      if (!job) {
+        const failed = await request<JobDto | null>('/api/v1/generations/recent-failure');
+        if (epoch === this._epoch) this.setData({ failedJobId: failed?.status === 'failed' ? failed.id : '' });
+      }
+    } catch {
+      // The library remains usable if the creation service cannot report status.
     }
   },
   viewportChanged() {
@@ -112,11 +125,18 @@ Page({
     const total = Math.max(1, Math.ceil(groups.length / size));
     const i = anchor ? groups.findIndex((g) => g.dateKey === anchor) : -1;
     const page = Math.max(0, Math.min(total - 1, i >= 0 ? Math.floor(i / size) : this.data.groupPage));
-    this.setData({
-      groupPage: page,
-      groupPages: total,
-      visibleGroups: groups.slice(page * size, (page + 1) * size),
-    });
+    const visible = groups.slice(page * size, (page + 1) * size);
+    this.setData({ groupPage: page, groupPages: total, visibleGroups: visible });
+    if (lanImagesEnabled?.()) {
+      const epoch = this._epoch;
+      void Promise.all(visible.map(async group => ({
+        ...group,
+        coverWork: { ...group.coverWork,
+          thumbnailUrl: await imagePath(group.coverWork.thumbnailUrl, group.coverWork.id + ':thumbnailUrl') },
+      }))).then(result => {
+        if (epoch === this._epoch && page === this.data.groupPage) this.setData({ visibleGroups: result });
+      });
+    }
   },
   previousGroupPage() {
     if (this.data.groupPage > 0) {
@@ -177,7 +197,7 @@ Page({
     wx.switchTab({ url: '/pages/inspiration/index' });
   },
   resume() {
-    wx.navigateTo({ url: '/pages/generating/index?jobId=' + this.data.activeJobId });
+    wx.navigateTo({ url: '/pages/generating/index?jobId=' + (this.data.activeJobId || this.data.failedJobId) });
   },
   async chooseZone(e: any) {
     const i = Number(e.detail.value),
