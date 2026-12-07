@@ -385,15 +385,12 @@ describe('daily use: interrupted creation and returning to pages', () => {
     expect(saved.sourceAssetId).toBeFalsy();
     expect(saved.previewUrl).toBeFalsy();
   });
-  it('U5c: 换样式 clears the unused photo and returns to the style grid', () => {
-    const grid = { route: 'pages/inspiration/index' };
-    const back = miniHarness({ page: 'create', cache: readyDraft(), pages: [grid, { route: 'pages/create/index' }] });
-    back.page.backToStyles();
-    expect(back.cache.get('draft').sourceAssetId).toBeFalsy();
-    expect(back.wx.navigateBack).toHaveBeenCalledWith({ delta: 1 });
-    const direct = miniHarness({ page: 'create', cache: readyDraft(), pages: [{ route: 'pages/create/index' }] });
-    direct.page.backToStyles();
-    expect(direct.wx.switchTab).toHaveBeenCalledWith({ url: '/pages/inspiration/index' });
+  it('U5c: changing style in a creation retains the uploaded photo', () => {
+    const h = miniHarness({ page: 'create', cache: readyDraft() });
+    h.page.openStyle();
+    expect(h.page.data.sheet).toBe('style');
+    h.page.selectStyle({ currentTarget: { dataset: { id: 'lineart' } } });
+    expect(h.cache.get('draft')).toMatchObject({ sourceAssetId: 'photo-A', previewUrl: 'A.jpg', styleId: 'lineart' });
   });
   it('U5d: a photo below the minimum resolution is refused before uploading', async () => {
     const upload = vi.fn();

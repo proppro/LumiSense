@@ -1,4 +1,4 @@
-import { createDecipheriv, createSign, randomBytes } from 'node:crypto';
+import { createDecipheriv, createSign, createVerify, createPublicKey, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Config } from './config.js';
 import { AppError } from '../../domain/src/index.js';
@@ -11,18 +11,31 @@ export interface WechatTransaction {
   out_trade_no?: string;
   mchid?: string;
   appid?: string;
-  amount?: { total?: number; payer_total?: number };
+  amount?: { total?: number; payer_total?: number; currency?: string };
 }
 
-// Minimal WeChat Pay API v3 client for mini-program JSAPI payments.
+export interface WechatRefund {
+  refund_id?: string;
+  out_refund_no?: string;
+  out_trade_no?: string;
+  transaction_id?: string;
+  status?: string;
+  refund_status?: string;
+  amount?: { total?: number; refund?: number; currency?: string };
+}
+
+// WeChat Pay API v3 client for mini-program JSAPI payments.
 export class WechatPay {
   private key: string;
+  private platformKey: ReturnType<typeof createPublicKey>;
   constructor(
     private c: Config,
     private request: typeof fetch = fetch,
   ) {
     const pem = c.wechatPayPrivateKey;
     this.key = pem.includes('BEGIN') ? pem.replace(/\\n/g, '\n') : readFileSync(pem, 'utf8');
+    const platform = c.wechatPayPlatformKey;
+    this.platformKey = createPublicKey(platform.includes('BEGIN') ? platform.replace(/\\n/g, '\n') : readFileSync(platform, 'utf8'));
   }
   sign(message: string) {
     return createSign('RSA-SHA256').update(message).sign(this.key, 'base64');
@@ -41,6 +54,7 @@ export class WechatPay {
           Accept: 'application/json',
           'Content-Type': 'application/json',
           'User-Agent': 'lumisense-api',
+          'Wechatpay-Serial': this.c.wechatPayPlatformSerial,
         },
         body: payload || undefined,
         signal: AbortSignal.timeout(10000),
@@ -48,12 +62,30 @@ export class WechatPay {
     } catch {
       throw new AppError('PAYMENT_UNAVAILABLE', '支付服务连接未完成，请重试', 503, true);
     }
-    const data = await response.json().catch(() => ({}));
+    const raw = await response.text();
+    this.verify(raw, (name) => response.headers.get(name) || undefined);
+    let data;
+    try {
+      data = raw ? JSON.parse(raw) : {};
+    } catch {
+      throw new AppError('PAYMENT_FAILED', '微信支付返回无法读取', 502, true);
+    }
     if (!response.ok)
       throw new AppError('PAYMENT_FAILED', '支付暂未完成，请稍后重试', 502, true, {
         providerCode: (data as any)?.code,
       });
     return data;
+  }
+  verify(raw: string, header: (name: string) => string | undefined) {
+    const timestamp = header('wechatpay-timestamp'),
+      nonce = header('wechatpay-nonce'),
+      signature = header('wechatpay-signature'),
+      serial = header('wechatpay-serial');
+    if (!timestamp || !/^\d{10}$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300 ||
+        !nonce || !signature || serial !== this.c.wechatPayPlatformSerial ||
+        !createVerify('RSA-SHA256').update(timestamp + '\n' + nonce + '\n' + raw + '\n')
+          .verify(this.platformKey, signature, 'base64'))
+      throw new AppError('INVALID_SIGNATURE', '微信支付签名校验失败', 400);
   }
   async prepay(input: { outTradeNo: string; description: string; amountFen: number; openid: string }) {
     const data = await this.call('POST', '/v3/pay/transactions/jsapi', {
@@ -87,8 +119,16 @@ export class WechatPay {
       `/v3/pay/transactions/out-trade-no/${encodeURIComponent(outTradeNo)}?mchid=${encodeURIComponent(this.c.wechatPayMchId)}`,
     );
   }
+  async close(outTradeNo: string) {
+    await this.call('POST', `/v3/pay/transactions/out-trade-no/${encodeURIComponent(outTradeNo)}/close`, {
+      mchid: this.c.wechatPayMchId,
+    });
+  }
+  queryRefund(outRefundNo: string): Promise<WechatRefund> {
+    return this.call('GET', `/v3/refund/domestic/refunds/${encodeURIComponent(outRefundNo)}`);
+  }
   // Notification resources are AES-256-GCM sealed with the merchant APIv3 key.
-  decrypt(resource: any): WechatTransaction {
+  decrypt(resource: any): WechatTransaction & WechatRefund {
     if (typeof resource?.ciphertext !== 'string' || typeof resource?.nonce !== 'string')
       throw new AppError('INVALID_SIGNATURE', '支付通知无效', 400);
     try {

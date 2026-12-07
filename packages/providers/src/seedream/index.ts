@@ -218,6 +218,7 @@ export class SeedreamProvider implements ImageProvider {
     try {
       body = await response.json();
     } catch {
+      if (!response.ok) return parseSeedreamResponse(null, response.status, trace);
       throw new ProviderError('PROVIDER_OUTCOME_UNKNOWN', '创作结果尚未确认', true, false, trace);
     }
     return parseSeedreamResponse(body, response.status, trace);

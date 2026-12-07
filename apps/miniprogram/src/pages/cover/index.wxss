@@ -12,7 +12,7 @@ page {
   height: var(--window-height, 100vh);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
   background: var(--home-paper);
   color: var(--home-ink);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
@@ -22,7 +22,7 @@ page {
 .home-stage {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-height: min(110px, calc(var(--window-height, 667px) * .24));
 }
 
 .home-canvas {
@@ -52,21 +52,21 @@ page {
 /* ============ 文案：左对齐，和画面右下角的「点我换个画风」错开 ============ */
 .home-content {
   flex: none;
-  padding: 0 64rpx calc(56rpx + var(--safe-bottom, env(safe-area-inset-bottom)));
+  padding: 0 min(64rpx, 50px) calc(min(56rpx, 35px) + var(--safe-bottom, env(safe-area-inset-bottom)));
 }
 
 /* 品牌：映感 | AI 画室 */
 .home-brand {
   display: flex;
   align-items: center;
-  height: 40rpx;
-  font-size: 24rpx;
+  height: min(40rpx, 25px);
+  font-size: min(24rpx, 15px);
   letter-spacing: 2rpx;
   color: var(--home-ink-2);
 }
 
 .home-brand-name {
-  font-size: 26rpx;
+  font-size: min(26rpx, 16px);
   font-weight: 700;
   letter-spacing: 6rpx;
   color: var(--home-ink);
@@ -81,8 +81,8 @@ page {
 
 /* 标题 */
 .home-title {
-  margin-top: 24rpx;
-  font-size: 84rpx;
+  margin-top: min(24rpx, 16px);
+  font-size: min(84rpx, 58px);
   line-height: 1.24;
   font-weight: 800;
   letter-spacing: 4rpx;
@@ -137,8 +137,8 @@ page {
 }
 
 .home-sub {
-  margin-top: 24rpx;
-  font-size: 28rpx;
+  margin-top: min(24rpx, 16px);
+  font-size: min(28rpx, 19px);
   line-height: 1.8;
   letter-spacing: 2rpx;
   color: var(--home-ink-2);
@@ -146,11 +146,11 @@ page {
 
 /* ============ 按钮：黑色长条，右边一个白色圆形箭头 ============ */
 .home-cta-wrap {
-  margin-top: 56rpx;
+  margin-top: min(56rpx, 32px);
 }
 
 .home-cta {
-  height: 112rpx;
+  height: min(112rpx, 66px);
   border-radius: 56rpx;
   padding: 0 16rpx 0 56rpx;
   background: var(--home-ink);
@@ -161,7 +161,7 @@ page {
 }
 
 .home-cta-text {
-  font-size: 32rpx;
+  font-size: min(32rpx, 20px);
   font-weight: 600;
   letter-spacing: 8rpx;
   color: #fff;
@@ -169,8 +169,8 @@ page {
 
 .home-cta-arrow {
   position: relative;
-  width: 80rpx;
-  height: 80rpx;
+  width: min(80rpx, 48px);
+  height: min(80rpx, 48px);
   border-radius: 50%;
   background: #fff;
   transition: transform 0.2s var(--home-ease-out);
@@ -180,9 +180,9 @@ page {
 .home-cta-arrow::before {
   content: '';
   position: absolute;
-  left: 24rpx;
-  top: 39rpx;
-  width: 30rpx;
+  left: 30%;
+  top: 49%;
+  width: 37%;
   height: 3rpx;
   border-radius: 2rpx;
   background: var(--home-ink);
@@ -191,10 +191,10 @@ page {
 .home-cta-arrow::after {
   content: '';
   position: absolute;
-  left: 38rpx;
-  top: 32rpx;
-  width: 14rpx;
-  height: 14rpx;
+  left: 48%;
+  top: 40%;
+  width: 18%;
+  height: 18%;
   border-top: 3rpx solid var(--home-ink);
   border-right: 3rpx solid var(--home-ink);
   transform: rotate(45deg);
@@ -207,4 +207,32 @@ page {
 
 .home-cta-pressed .home-cta-arrow {
   transform: translateX(8rpx);
+}
+
+.home.reduce-motion .home-rv {
+  transform: none;
+  transition: none;
+}
+
+.home.ultra .home-content {
+  padding-bottom: calc(10px + var(--safe-bottom, 0px));
+}
+
+.home.ultra .home-title {
+  margin-top: 6px;
+  font-size: min(84rpx, 30px);
+  line-height: 1.12;
+}
+
+.home.ultra .home-sub {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.home.ultra .home-cta-wrap {
+  margin-top: 10px;
+}
+
+.home.ultra .home-cta {
+  height: 42px;
 }

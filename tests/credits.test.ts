@@ -205,6 +205,8 @@ describe('payment configuration', () => {
       wechatPaySerial: 'SERIAL',
       wechatPayPrivateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
       wechatPayApiV3Key: apiV3Key,
+      wechatPayPlatformKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+      wechatPayPlatformSerial: 'KEY_TEST',
       wechatPayNotifyUrl: 'https://example.invalid/api/v1/payments/wechat/notify',
     });
     const pay = new WechatPay(c);

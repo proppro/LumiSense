@@ -1,5 +1,5 @@
 import { viewport, watchViewport, unwatchViewport } from '../../stores/state';
-import { request, ApiClientError } from '../../services/client';
+import { request, ApiClientError, imagePath, lanImagesEnabled } from '../../services/client';
 import { exportImage } from '../../services/export';
 import { preferences, toast, privacyHandlers } from '../../stores/state';
 import type { WorkDto, AlbumResponse, GroupResponse } from '../../../../../packages/contracts/src/index';
@@ -65,6 +65,8 @@ Page({
   },
   _epoch: 0,
   _failed: {} as Record<string, boolean>,
+  _localImages: {} as Record<string, string>,
+  _localPending: new Set<string>(),
   _flights: new Map<number, { dir: 'left' | 'right'; at: number }>(),
   _flightTimer: 0 as any,
   _touch: null as { x: number; y: number; t: number } | null,
@@ -113,6 +115,8 @@ Page({
     this._touch = null;
     this._drag = null;
     this._failed = {};
+    this._localImages = {};
+    this._localPending = new Set();
     clearTimeout(this._flightTimer);
     this._flights = new Map();
     this.setData({
@@ -223,11 +227,32 @@ Page({
       const place = at.get(i),
         w = this.data.works[i];
       if (!place) return { key: 'w' + i, i, url: '', title: '', ready: false, role: 'hidden', side: '', fly: '' };
-      return { key: 'w' + i, i, url: w?.compositeUrl || '', title: w?.styleName || '', ready: !!w, ...place };
+      return { key: 'w' + i, i, url: w ? this.cardUrl(w) : '', title: w?.styleName || '', ready: !!w, ...place };
     });
+  },
+  cardUrl(work: WorkDto) {
+    return lanImagesEnabled?.() ? this._localImages[work.id] || '' : work.compositeUrl;
+  },
+  warmCards() {
+    if (!lanImagesEnabled?.()) return;
+    const epoch = this._epoch;
+    const front = this.data.index;
+    const nearby = new Set([front, this.step(1, front), this.step(-1, front)]);
+    for (const index of nearby) {
+      const work = this.data.works[index];
+      if (!work || this._localImages[work.id] || this._localPending.has(work.id)) continue;
+      this._localPending.add(work.id);
+      void imagePath(work.compositeUrl, work.id + ':compositeUrl').then(path => {
+        if (epoch !== this._epoch) return;
+        this._localPending.delete(work.id);
+        this._localImages[work.id] = path;
+        this.setData({ cards: this.cardsFor(this.data.index) });
+      });
+    }
   },
   deal() {
     this.setData({ cards: this.cardsFor(this.data.index) });
+    this.warmCards();
     this.planFlights();
   },
   // Wakes up when the next turned card changes from flying out to landing, or has landed.
@@ -253,9 +278,9 @@ Page({
     const work = this.data.works[i];
     this.setData({
       index: i,
-      active: work || this.data.active,
-      waiting: !work,
-      imageFailed: !!(work && this._failed[work.compositeUrl]),
+      active: work || (this.data.total ? this.data.active : null),
+      waiting: this.data.total > 0 && !work,
+      imageFailed: !!(work && this._failed[this.cardUrl(work)]),
       deckX: 0,
       deckRotate: 0,
       backLift: 0,
@@ -267,11 +292,12 @@ Page({
         new Set(
           [this.step(2, i), this.step(-2, i)]
             .filter(() => this.data.total > 3)
-            .map((n) => this.data.works[n]?.compositeUrl)
+            .map((n) => !lanImagesEnabled?.() ? this.data.works[n]?.compositeUrl : undefined)
             .filter((u): u is string => !!u),
         ),
       ),
     });
+    this.warmCards();
     this.planFlights();
   },
   activate(i: number) {
@@ -488,6 +514,6 @@ Page({
     const url = e?.currentTarget?.dataset?.url || this.data.active?.compositeUrl;
     if (!url) return;
     this._failed = { ...this._failed, [url]: true };
-    if (url === this.data.active?.compositeUrl && !this.data.waiting) this.setData({ imageFailed: true });
+    if (this.data.active && url === this.cardUrl(this.data.active) && !this.data.waiting) this.setData({ imageFailed: true });
   },
 });

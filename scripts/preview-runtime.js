@@ -142,6 +142,7 @@ window.wx = {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/jpeg,image/png';
+    input.oncancel = () => failed(o, 'chooseMedia:cancel');
     input.onchange = () => {
       const f = input.files?.[0];
       if (!f) {

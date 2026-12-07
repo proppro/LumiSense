@@ -39,11 +39,13 @@ function createHero(canvas, opt) {
   // 一张看不见的「画纸」：左右各留 20px，地面离画布底边 ground px；所有画风都按它来摆
   // 猫按毛线球来回滚的整段范围左右居中，两头各留 18px
   const X0 = 20, Wc = W - X0 * 2, M = 20;
-  const Hc = Math.round(clamp(H - top - 8, 240, 360));
+  const Hc = Math.round(clamp(H - top - 8, 120, 360));
+  const ground = opt.ground || (H < 240 ? 12 : 44);
   const xa = XL - BALL_R - 4, xb = XB + BALL_R + 4;
-  const k = Math.min((W - 36) / (xb - xa), (Hc * 0.8 - 36) / 140, 1.6);
+  const availableHeight = Math.max(22, H - top - ground - 8);
+  const k = Math.min((W - 36) / (xb - xa), (Hc * 0.8 - 36) / 140, availableHeight / 140, 1.6);
   const Gc = geomAt(Wc, Hc, k, W / 2 - ((xa + xb) / 2) * k - X0, Hc * 0.8);
-  const Y0 = Math.round(H - (opt.ground || 44) - Gc.oy);
+  const Y0 = Math.round(H - ground - Gc.oy);
   const L = { k: Gc.k, ox: X0 + Gc.ox, oy: Y0 + Gc.oy, lw: Gc.lw };
   const sx = (x) => L.ox + x * L.k;
   const R = Gc.ball.r, BY = L.oy - R; // 毛线球半径、球心高度
@@ -277,7 +279,13 @@ function createHero(canvas, opt) {
   const target = () => (queued >= 0 ? queued : pass ? pass.to : cur);
 
   return {
-    start() { stopped = false; wake(); },
+    start() {
+      stopped = false;
+      if (opt.reduceMotion) {
+        acc = READY;
+        render(acc);
+      } else wake();
+    },
     stop() {
       stopped = true;
       if (raf) canvas.cancelAnimationFrame(raf);
@@ -295,6 +303,12 @@ function createHero(canvas, opt) {
         return true;
       }
       if (i === cur) return false;
+      if (opt.reduceMotion) {
+        cur = i;
+        if (opt.onStyle) opt.onStyle(i);
+        render(acc);
+        return true;
+      }
       if (!offOK) {
         // 不支持离屏画布：不滚了，直接换
         cur = i;
@@ -317,7 +331,7 @@ function createHero(canvas, opt) {
     // 点到别处：毛线球原地蹦两下，提醒「点我」（正在换画风时不蹦）
     nudge() {
       const t = now();
-      if (dead || pass || t < READY || t - nudgeAt < NUDGE) return false;
+      if (opt.reduceMotion || dead || pass || t < READY || t - nudgeAt < NUDGE) return false;
       nudgeAt = t;
       wake();
       return true;
@@ -325,8 +339,13 @@ function createHero(canvas, opt) {
     // 第一次点中毛线球以后，把「点我换个画风」淡掉
     hideHint() {
       if (!hintOn || hintOff >= 0) return;
-      hintOff = now();
-      wake();
+      if (opt.reduceMotion) {
+        hintOn = false;
+        render(acc);
+      } else {
+        hintOff = now();
+        wake();
+      }
     },
     ball: () => ({ x: bx, y: by, r: R }), // 毛线球现在在哪（画布 px）
     target,

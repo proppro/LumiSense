@@ -175,6 +175,7 @@ export interface JobDto {
   preferredExportVariant: ExportVariant;
   sourceAssetId: string;
   sourceUrl?: string;
+  workRemoved?: boolean;
   error: ApiError | null;
   supersededByJobId?: string | null;
   retryAfterMs: number;
@@ -285,6 +286,8 @@ export interface AccountDto {
   memberSince: string;
   paymentProvider: PaymentProvider;
   purchaseEnabled: boolean;
+  freeResetsAt?: string;
+  refundDebt?: number;
 }
 export interface CreditCatalogDto {
   packages: CreditPackage[];
@@ -310,6 +313,7 @@ export interface CreditOrderDto {
   provider: PaymentProvider;
   createdAt: string;
   paidAt: string | null;
+  refundedFen?: number;
 }
 export interface WechatPaymentParams {
   timeStamp: string;

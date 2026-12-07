@@ -1,5 +1,5 @@
 import { viewport, watchViewport, unwatchViewport } from '../../stores/state';
-import { request, ApiClientError } from '../../services/client';
+import { request, ApiClientError, imagePath } from '../../services/client';
 import { FEED_TIME_MS, WAIT_TIME_MS, stillPoses, springPose } from './spring-motion';
 import { newKey, saveDraft, draft, toast, preferences, askToBuyCredits } from '../../stores/state';
 import {
@@ -40,6 +40,7 @@ Page({
     printDate: formatPrintDate(),
     // Only a completed job can open the result.
     done: false,
+    workRemoved: false,
     // True once the paper finishes feeding all the way out of the slot and triggers the silky drop.
     docked: false,
     // Keep the paper undeveloped until this work's own image has loaded.
@@ -151,7 +152,7 @@ Page({
       return;
     }
     try {
-      const job = await request<JobDto>('/api/v1/generations/' + jobId);
+      const job = await request<JobDto>('/api/v1/generations/' + jobId + '?summary=1');
       if (!current()) return;
       // A job may return to the queue for a retry while the print is feeding.
       const stepIndex = Math.max(this.data.stepIndex, STEP_INDEX[job.status] ?? -1);
@@ -159,6 +160,12 @@ Page({
       if (this.data.error || this.data.stepIndex !== stepIndex || this.data.longWait !== longWait ||
           JSON.stringify(this.data.job) !== JSON.stringify(job)) {
         this.setData({ job, stage: STAGE_COPY[job.status], stepIndex, style: STYLE_COPY[job.styleId], error: '', longWait });
+      }
+      if (job.workRemoved) {
+        if (draft().activeJobId === job.id) saveDraft({ activeJobId: undefined });
+        this.pauseFeed();
+        this.setData({ workRemoved: true, done: false, docked: false, developed: false, art: '' });
+        return;
       }
       if (job.status === 'succeeded' && job.workId) {
         if (!this.data.done) {
@@ -197,8 +204,9 @@ Page({
     if (this._fetchingArt) return;
     this._fetchingArt = true;
     try {
-      const w = await request<WorkDto>('/api/v1/works/' + workId);
-      const art = w.thumbnailUrl || w.paintingUrl || w.compositeUrl;
+      const w = await request<WorkDto>('/api/v1/works/' + workId + '?preview=1');
+      const url = w.thumbnailUrl || w.paintingUrl || w.compositeUrl;
+      const art = url && (imagePath ? await imagePath(url, workId + ':thumbnailUrl') : url);
       if (art && this.data.done && this.data.job?.workId === workId) this.setData({ art });
     } catch {
       // The film simply stays undeveloped.
@@ -269,20 +277,45 @@ Page({
       this._artReady = false;
       this.holdFeed(0);
       this._feedStarted = false;
-      this.setData({ jobId: j.id, job: j, stepIndex: -1, done: false, docked: false, art: '', developed: false });
+      this.setData({ jobId: j.id, job: j, stepIndex: -1, done: false, workRemoved: false, docked: false, art: '', developed: false });
       this._retryKey = '';
       this._started = Date.now();
       void this.poll();
     } catch (e) {
-      if (e instanceof ApiClientError && e.code === 'CREDITS_REQUIRED') askToBuyCredits(e.message);
+      if (e instanceof ApiClientError && e.code === 'CREDITS_REQUIRED') askToBuyCredits(e.message, e.details);
       else toast(e);
     } finally {
       this.setData({ busy: false });
     }
   },
-  // Text rejection can be resolved by changing styles with the same photo.
-  changePhoto() {
+  openLibrary() {
+    wx.switchTab({ url: '/pages/works/index' });
+  },
+  abandon() {
     if (this.data.busy) return;
+    wx.showModal({
+      title: '放弃本次创作',
+      content: '此操作会关闭这次任务，你可以随后使用另一张照片开始创作。',
+      confirmText: '放弃本次',
+      success: async choice => {
+        if (!choice.confirm || this.data.busy) return;
+        const jobId = this.data.jobId;
+        this.setData({ busy: true });
+        try {
+          await request('/api/v1/generations/' + jobId + '/abandon', 'POST', {});
+          if (draft().activeJobId === jobId) saveDraft({ activeJobId: undefined });
+          this.changePhoto(true);
+        } catch (error) {
+          toast(error);
+        } finally {
+          this.setData({ busy: false });
+        }
+      },
+    });
+  },
+  // Text rejection can be resolved by changing styles with the same photo.
+  changePhoto(afterAbandon?: boolean | WechatMiniprogram.BaseEvent) {
+    if (this.data.busy && afterAbandon !== true) return;
     const job = this.data.job;
     if (job?.error?.code === 'PROVIDER_TEXT_REJECTED') {
       saveDraft({ styleId: job.styleId, sourceAssetId: job.sourceAssetId, previewUrl: job.sourceUrl, activeJobId: undefined });

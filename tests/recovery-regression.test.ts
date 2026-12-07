@@ -291,12 +291,13 @@ describe('backend audit: paid-call recovery and ownership of leases', () => {
       throw new Error('temporary storage outage');
     };
     const worker = new Worker(db, f.assets);
-    await expect(worker.cleanup()).rejects.toThrow('storage outage');
+    await worker.cleanup();
     await expect(f.create()).rejects.toMatchObject({ code: 'ASSET_NOT_READY' });
     f.store.delete = originalDelete;
     await expect(f.assets.save(f.owner, 'source_reference', photo, f.normalized)).rejects.toMatchObject({
       code: 'RESOURCE_NOT_FOUND',
     });
+    await db.query("UPDATE assets SET cleanup_lease_until=now()-interval '1 second' WHERE id=$1", [f.normalized]);
     await worker.cleanup();
     expect((await db.query('SELECT state FROM assets WHERE id=$1', [f.normalized])).rows[0].state).toBe(
       'deleted',
@@ -368,6 +369,11 @@ describe('backend audit: paid-call recovery and ownership of leases', () => {
       loadConfig({
         env: 'production',
         devAuth: false,
+        baseUrl: 'https://api.example.invalid',
+        wechatAppId: 'test-app',
+        wechatSecret: 'test-secret',
+        s3Key: 'test-key',
+        s3Secret: 'test-storage-secret',
         databaseUrl: 'postgres://example',
         storageDriver: 's3',
         embeddedWorker: false,

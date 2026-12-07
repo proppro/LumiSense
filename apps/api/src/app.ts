@@ -22,6 +22,7 @@ const staticAssetName = z.enum([
   'logo.png', 'spring-camera.jpg', 'spring-trail.jpg', 'spring-plane.png', 'spring-leaf.png',
 ]);
 const UPLOAD_ERROR_MESSAGES: Record<string, string> = {
+  UPLOAD_STORAGE_UNAVAILABLE: '照片检查服务暂时不可用，请稍后重新上传',
   IMAGE_LOW_RESOLUTION: '照片分辨率太低（短边至少 256 像素），请换一张更清晰的照片',
   UNSUPPORTED_IMAGE: '暂不支持这种图片，请选择单张 JPEG 或 PNG 照片',
   IMAGE_TOO_LARGE: '照片太大了，请选择 10MB 以内的照片',
@@ -32,6 +33,7 @@ function uploadErrorMessage(code: string) {
 }
 export async function createApp(c: Config, db: Database, store: ObjectStorage) {
   const app = Fastify({
+    trustProxy: c.trustedProxies,
     routerOptions: { maxParamLength: 2048 },
     logger:
       c.env === 'test'
@@ -58,17 +60,25 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
     works = new WorkService(db, assets),
     credits = new CreditService(db, c);
   const buckets = new Map<string, { count: number; until: number }>();
-  app.addHook('onRequest', async (req) => {
-    if (req.url.startsWith('/api/v1/files/') || req.url.startsWith('/assets/')) return;
-    const key = req.ip,
-      now = Date.now();
-    let b = buckets.get(key);
-    if (!b || b.until < now) {
-      b = { count: 0, until: now + 60000 };
-      buckets.set(key, b);
+  function limit(key: string, maximum: number) {
+    const now = Date.now();
+    let bucket = buckets.get(key);
+    if (!bucket || bucket.until < now) {
+      bucket = { count: 0, until: now + 60000 };
+      buckets.set(key, bucket);
     }
-    if (++b.count > 300) throw new AppError('RATE_LIMITED', '操作太频繁，请稍后再试', 429, true);
-    if (buckets.size > 10000) for (const [k, v] of buckets) if (v.until < now) buckets.delete(k);
+    if (++bucket.count > maximum)
+      throw new AppError('RATE_LIMITED', '操作太频繁，请稍后再试', 429, true,
+        { retryAt: new Date(bucket.until).toISOString() });
+    if (buckets.size > 10000)
+      for (const [id, entry] of buckets) if (entry.until < now) buckets.delete(id);
+  }
+  app.addHook('onRequest', async req => {
+    const route = req.routeOptions.url || '';
+    if (route.startsWith('/api/v1/auth/')) limit('login:' + req.ip, 60);
+    else if (route.startsWith('/api/v1/') && !req.headers.authorization &&
+      !route.startsWith('/api/v1/files/') && route !== '/api/v1/payments/wechat/notify')
+      limit('public:' + req.ip, 300);
   });
   app.setErrorHandler((error, req, reply) => {
     const e = error as any;
@@ -105,6 +115,7 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
       )
     ).rows[0];
     if (!r) throw new AppError('SESSION_EXPIRED', '登录已过期', 401);
+    limit('owner:' + r.user_id, 300);
     return r.user_id as string;
   }
   const paramId = (req: FastifyRequest) => uuid.parse((req.params as any).id);
@@ -298,7 +309,7 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
       assetId: u.asset_id,
       state: u.state,
       ...(u.error_code
-        ? { error: { code: u.error_code, message: uploadErrorMessage(u.error_code), retryable: false } }
+        ? { error: { code: u.error_code, message: uploadErrorMessage(u.error_code), retryable: u.error_code === 'UPLOAD_STORAGE_UNAVAILABLE' } }
         : {}),
     });
   });
@@ -308,7 +319,7 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
       sourceAssetId: uuid,
       styleId: z.enum(STYLE_IDS),
       // Kept optional so submissions saved by older clients still replay; output is always painting-only.
-      compositionRatio: z.literal('3:4').optional(),
+      compositionRatio: z.enum(['3:4', '2:3']).optional(),
       preferredExportVariant: variant.optional(),
     })
     .strict();
@@ -318,10 +329,18 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
   });
   app.get('/api/v1/generations', async (req) => {
     const j = await jobs.active(await owner(req));
-    return ok(req, j ? await jobs.dto(j) : null);
+    return ok(req, j ? await jobs.dto(j, false) : null);
   });
-  app.get('/api/v1/generations/:id', async (req) =>
-    ok(req, await jobs.dto(await jobs.get(await owner(req), paramId(req)))),
+  app.get('/api/v1/generations/recent-failure', async req => {
+    const job = await jobs.recentFailure(await owner(req));
+    return ok(req, job ? await jobs.dto(job, false) : null);
+  });
+  app.get('/api/v1/generations/:id', async req =>
+    ok(req, await jobs.dto(await jobs.get(await owner(req), paramId(req)),
+      (req.query as { summary?: string }).summary !== '1')),
+  );
+  app.post('/api/v1/generations/:id/abandon', async req =>
+    ok(req, await jobs.abandon(await owner(req), paramId(req))),
   );
   app.post('/api/v1/generations/:id/retry', async (req, reply) => {
     const b = z
@@ -387,6 +406,7 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
       .parse(req.body);
     return reply.code(201).send(ok(req, await credits.createOrder(await owner(req), key(req), b.packageId)));
   });
+  app.get('/api/v1/credits/orders', async req => ok(req, await credits.orders(await owner(req))));
   app.get('/api/v1/credits/orders/:id', async (req) =>
     ok(req, await credits.status(await owner(req), paramId(req))),
   );
@@ -395,14 +415,22 @@ export async function createApp(c: Config, db: Database, store: ObjectStorage) {
       ok(req, await credits.mockPay(await owner(req), paramId(req))),
     );
   if (c.paymentProvider === 'wechat')
-    app.post('/api/v1/payments/wechat/notify', async (req, reply) => {
-      try {
-        await credits.notify(req.body);
-        return reply.code(200).send({ code: 'SUCCESS', message: '成功' });
-      } catch (e) {
-        app.log.warn({ errorCode: (e as any)?.code || 'NOTIFY_FAILED' }, 'Payment notification rejected');
-        return reply.code(400).send({ code: 'FAIL', message: '失败' });
-      }
+    await app.register(async payments => {
+      payments.removeContentTypeParser('application/json');
+      payments.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => done(null, body));
+      payments.post('/api/v1/payments/wechat/notify', async (req, reply) => {
+        try {
+          await credits.notify(String(req.body || ''), name => {
+            const value = req.headers[name];
+            return typeof value === 'string' ? value : undefined;
+          });
+          return reply.code(204).send();
+        } catch (error) {
+          app.log.warn({ errorCode: (error as any)?.code || 'NOTIFY_FAILED' }, 'Payment notification deferred');
+          const invalid = error instanceof AppError && error.status < 500;
+          return reply.code(invalid ? 400 : 503).send({ code: 'FAIL', message: '失败' });
+        }
+      });
     });
   app.get('/api/v1/files/:token', async (req, reply) => {
     const b = verify<{ assetId: string; expires: number }>((req.params as any).token, c.signingSecret);

@@ -1,13 +1,13 @@
 import type { Database, Row } from '../../../packages/runtime/src/database.js';
 import { AssetService } from '../../../packages/runtime/src/assets.js';
-import { chargeGeneration } from '../../../packages/runtime/src/credits.js';
+import { chargeGeneration, CreditService } from '../../../packages/runtime/src/credits.js';
 import {
   ProviderError,
   encryptLocator,
   decryptLocator,
   type ImageProvider,
 } from '../../../packages/providers/src/core.js';
-import { RoutingProvider, followsPhoto } from '../../../packages/providers/src/index.js';
+import { RoutingProvider, followsPhoto, styleVersion, isCurrentGenerationConfig, isSeedreamConfig, refreshGenerationConfig, createGenerationConfig } from '../../../packages/providers/src/index.js';
 import {
   normalizePhoto,
   validateGenerated,
@@ -15,7 +15,7 @@ import {
   prepareProviderReference,
 } from '../../../packages/image-pipeline/src/index.js';
 import { AppError, id } from '../../../packages/domain/src/index.js';
-import { STYLE_COPY } from '../../../packages/contracts/src/index.js';
+import { STYLE_COPY, type StyleId } from '../../../packages/contracts/src/index.js';
 
 const CLEANABLE_ASSET = `a.deleted_at IS NULL
   AND a.created_at<now()-interval '24 hours'
@@ -40,12 +40,15 @@ export class Worker {
   private maintenanceTimer?: ReturnType<typeof setInterval>;
   private tasks = new Set<Promise<unknown>>();
   private lastError?: string;
+  private credits: CreditService;
   readonly name = 'worker-' + id();
   constructor(
     public db: Database,
     public assets: AssetService,
     public provider: ImageProvider = new RoutingProvider(assets.c),
-  ) {}
+  ) {
+    this.credits = new CreditService(db, assets.c);
+  }
   start() {
     this.timer = setInterval(() => this.launch(this.tick()), 1000);
     this.uploadsTimer = setInterval(() => this.launch(this.validateUploads()), 500);
@@ -95,8 +98,14 @@ export class Worker {
         10000,
       );
       try {
-        const data = await this.assets.read(u.asset_id),
+        const data = await this.assets.read(u.asset_id);
+        let photo;
+        try {
           photo = await normalizePhoto(data);
+        } catch (error) {
+          if (error instanceof AppError) throw error;
+          throw new AppError('UNSUPPORTED_IMAGE', '这张照片无法解码，请更换照片', 422);
+        }
         await this.assets.save(u.owner_id, 'source_normalized', photo.normalized, u.asset_id);
         await this.db.transaction(async (tx) => {
           const changed = await tx.query(
@@ -107,7 +116,15 @@ export class Worker {
             await tx.query("UPDATE assets SET state='ready' WHERE id=$1", [u.asset_id]);
         });
       } catch (e) {
-        const code = e instanceof AppError ? e.code : 'IMAGE_REJECTED';
+        const invalid = e instanceof AppError && [413, 422].includes(e.status);
+        if (!invalid && u.validation_retries < 3) {
+          await this.db.query(
+            "UPDATE uploads SET validation_retries=validation_retries+1,lease_owner=NULL,lease_until=now()+interval '5 seconds' WHERE id=$1 AND lease_owner=$2 AND lease_version=$3 AND state='validating'",
+            [u.id, this.name, u.lease_version],
+          );
+          return;
+        }
+        const code = invalid ? e.code : 'UPLOAD_STORAGE_UNAVAILABLE';
         await this.db.transaction(async (tx) => {
           const changed = await tx.query(
             "UPDATE uploads SET state='rejected',error_code=$2,lease_until=NULL WHERE id=$1 AND lease_owner=$3 AND lease_version=$4 AND state='validating' RETURNING id",
@@ -194,6 +211,23 @@ export class Worker {
         throw new ProviderError('PROVIDER_OUTCOME_UNKNOWN', '创作结果尚未确认', true);
       await this.fence(job);
       const normalized = await this.assets.read(job.normalized_source_asset_id, job.owner_id);
+      const style = job.style_id as StyleId;
+      if (!isSeedreamConfig(job.generation_config) || !isCurrentGenerationConfig(job.generation_config) ||
+          job.style_version !== styleVersion(style) || job.generation_config.model !== this.assets.c.seedreamModel) {
+        const { width, height } = await this.assets.get(job.normalized_source_asset_id, job.owner_id);
+        const config = isSeedreamConfig(job.generation_config)
+          ? refreshGenerationConfig(job.generation_config, job.seed, { width, height }, this.assets.c.seedreamModel)
+          : createGenerationConfig(style, this.assets.c, job.seed, { width, height });
+        const version = styleVersion(style);
+        const promptVersion = config.promptVersion || style + '-v1';
+        const changed = await this.db.query(
+          'UPDATE generation_jobs SET generation_config=$4,style_version=$5,prompt_version=$6,model=$7,reference_asset_id=NULL WHERE id=$1 AND lease_owner=$2 AND lease_version=$3 RETURNING id',
+          [job.id, this.name, job.lease_version, JSON.stringify(config), version, promptVersion, config.model],
+        );
+        if (!changed.rows.length) throw new AppError('LEASE_LOST', '任务已接管', 409);
+        job.generation_config = config;
+        job.reference_asset_id = null;
+      }
       let referenceId = job.reference_asset_id;
       if (!referenceId) {
         const reference = await prepareProviderReference(normalized, job.generation_config?.reference);
@@ -218,11 +252,11 @@ export class Worker {
         await tx.query('SELECT id FROM quota_lock WHERE id=1 FOR UPDATE');
         const count = (
           await tx.query(
-            "SELECT count(*)::integer AS count FROM generation_attempts WHERE generation_requested AND request_started_at>now()-interval '24 hours'",
+            "SELECT count(*)::integer AS count,min(request_started_at)+interval '24 hours' AS retry_at FROM generation_attempts WHERE generation_requested AND request_started_at>now()-interval '24 hours'",
           )
-        ).rows[0].count;
-        if (count >= this.assets.c.globalDailyLimit)
-          throw new AppError('RATE_LIMITED', '今天的创作额度已用完', 429);
+        ).rows[0];
+        if (count.count >= this.assets.c.globalDailyLimit)
+          throw new AppError('PROVIDER_CREATION_LIMIT', '创作服务达到过去 24 小时的上游调用上限，请在 ' + new Date(count.retry_at).toLocaleString('zh-CN', { timeZone: this.assets.c.creditsTimeZone }) + '（' + this.assets.c.creditsTimeZone + '）后重试', 429);
         const sequence = (
           await tx.query(
             'SELECT COALESCE(max(sequence),0)+1 AS next FROM generation_attempts WHERE job_id=$1',
@@ -343,14 +377,20 @@ export class Worker {
         code,
         p?.traceId || null,
       ]);
+    const discardResult = ['PROVIDER_RESULT_EXPIRED', 'PROVIDER_INVALID_IMAGE', 'PROVIDER_INVALID_URL'].includes(code);
+    if (discardResult && attempt?.result_locator_encrypted)
+      await this.db.query(
+        "UPDATE generation_attempts SET result_locator_encrypted=NULL,result_expires_at=NULL,state='failed',status_code=$2 WHERE id=$1",
+        [attempt.id, code],
+      );
     const canRetry =
-      !unknown &&
+      !discardResult && !unknown &&
       (p?.retryable || current.status === 'persisting' || current.status === 'composing') &&
       code !== 'PROVIDER_RESULT_EXPIRED' &&
       current.retry_count < this.assets.c.maxRetries;
     const resume = attempt?.result_asset_id
       ? 'composing'
-      : attempt?.result_locator_encrypted
+      : !discardResult && attempt?.result_locator_encrypted
         ? 'persisting'
         : 'preparing';
     await this.db.query(
@@ -382,7 +422,7 @@ export class Worker {
         ]);
     });
     await this.recoverExpiredJobs();
-    await this.cleanup();
+    await Promise.all([this.cleanup(), this.credits.reconcilePending()]);
   }
 
   private async recoverExpiredJobs() {
@@ -481,10 +521,10 @@ export class Worker {
         } catch (e) {
           // Keep it unavailable to new references, but permit a later cleanup retry.
           await this.db.query(
-            'UPDATE assets SET cleanup_lease_until=NULL WHERE id=$1 AND cleanup_lease_owner=$2',
+            "UPDATE assets SET cleanup_lease_until=now()+interval '5 minutes' WHERE id=$1 AND cleanup_lease_owner=$2",
             [asset.id, this.name],
           );
-          throw e;
+          console.warn('[worker] asset cleanup deferred', { assetId: asset.id });
         }
       }
     } finally {

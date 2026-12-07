@@ -8,8 +8,14 @@ const src = 'apps/miniprogram/src',
   out = 'dist/miniprogram';
 const app = JSON.parse(await readFile(join(src, 'app.json'), 'utf8'));
 const watch = process.argv.includes('--watch');
-if (process.env.APP_ENV === 'production' && process.env.MINI_DEV_AUTH !== 'false')
-  throw new Error('Production mini build requires MINI_DEV_AUTH=false');
+const apiBase = (process.env.MINI_API_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+if (process.env.APP_ENV === 'production') {
+  if (process.env.MINI_DEV_AUTH !== 'false') throw new Error('Production mini build requires MINI_DEV_AUTH=false');
+  const url = new URL(apiBase);
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+      /^(?:localhost|.*\.localhost|127\.|0\.|\[::1\]$)/i.test(url.hostname))
+    throw new Error('Production mini build requires a public HTTPS MINI_API_BASE_URL');
+}
 const project = JSON.parse(await readFile('project.config.json', 'utf8'));
 if (miniProgramRoot(process.cwd(), project) !== resolve(out))
   throw new Error('project.config.json must point miniprogramRoot to dist/miniprogram/');
@@ -67,7 +73,7 @@ const options = {
   format: 'cjs',
   target: 'es2018',
   define: {
-    __API_BASE__: JSON.stringify(process.env.MINI_API_BASE_URL || 'http://127.0.0.1:3000'),
+    __API_BASE__: JSON.stringify(apiBase),
     __DEV_AUTH__: String(process.env.MINI_DEV_AUTH !== 'false'),
   },
   logLevel: 'info',

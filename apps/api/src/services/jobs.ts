@@ -36,16 +36,27 @@ export class JobService {
   styleEnabled(style: StyleId) {
     return this.c.generationEnabled && !!this.c.arkKey && isSeedreamStyle(style);
   }
-  async dto(j: Row): Promise<JobDto> {
+  async dto(j: Row, includeSource = true): Promise<JobDto> {
+    let sourceUrl: string | undefined;
+    if (includeSource) {
+      try {
+        sourceUrl = await this.assets.url(await this.assets.get(j.normalized_source_asset_id || j.source_asset_id, j.owner_id));
+      } catch (error) {
+        if (!(error instanceof AppError) || !['RESOURCE_NOT_FOUND', 'ASSET_NOT_READY'].includes(error.code)) throw error;
+      }
+    }
+    const workRemoved = j.work_id && !(await this.db.query(
+      'SELECT id FROM works WHERE id=$1 AND owner_id=$2 AND deleted_at IS NULL',
+      [j.work_id, j.owner_id],
+    )).rows.length;
     return {
       id: j.id,
       status: j.status,
       styleId: j.style_id,
       sourceAssetId: j.source_asset_id,
-      sourceUrl: await this.assets.url(
-        await this.assets.get(j.normalized_source_asset_id || j.source_asset_id),
-      ),
-      workId: j.work_id,
+      sourceUrl,
+      workId: workRemoved ? null : j.work_id,
+      ...(workRemoved ? { workRemoved: true } : {}),
       preferredExportVariant: j.preferred_export_variant,
       supersededByJobId: j.superseded_by_job_id,
       error: j.last_error_code
@@ -58,6 +69,7 @@ export class JobService {
               'CONTENT_REJECTED',
               'PROVIDER_TEXT_REJECTED',
               'PROVIDER_PARAMETERS',
+              'JOB_ABANDONED',
             ].includes(j.last_error_code),
           }
         : null,
@@ -79,6 +91,27 @@ export class JobService {
         [owner, ACTIVE_STATUSES],
       )
     ).rows[0];
+  }
+  async recentFailure(owner: string) {
+    return (await this.db.query(
+      "SELECT * FROM generation_jobs WHERE owner_id=$1 AND status='failed' AND last_error_code IS DISTINCT FROM 'JOB_ABANDONED' AND requested_at>now()-interval '7 days' AND NOT EXISTS(SELECT 1 FROM generation_jobs newer WHERE newer.owner_id=$1 AND newer.requested_at>generation_jobs.requested_at) ORDER BY requested_at DESC LIMIT 1",
+      [owner],
+    )).rows[0];
+  }
+  async abandon(owner: string, jobId: string) {
+    return this.db.transaction(async tx => {
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [owner]);
+      const row = (await tx.query('SELECT * FROM generation_jobs WHERE id=$1 AND owner_id=$2 FOR UPDATE', [jobId, owner])).rows[0];
+      if (!row) throw new AppError('RESOURCE_NOT_FOUND', '创作记录不存在', 404);
+      if (row.last_error_code === 'JOB_ABANDONED') return { abandoned: true };
+      if (!['outcome_unknown', 'failed'].includes(row.status))
+        throw new AppError('CANNOT_ABANDON', '这次创作无法关闭', 409);
+      await tx.query(
+        "UPDATE generation_jobs SET status='failed',last_error_code='JOB_ABANDONED',last_error_message='这次创作已关闭',closed_at=now(),lease_owner=NULL,lease_until=NULL,lease_version=lease_version+1 WHERE id=$1",
+        [jobId],
+      );
+      return { abandoned: true };
+    });
   }
   async create(
     owner: string,
@@ -116,6 +149,7 @@ export class JobService {
           return (await tx.query('SELECT * FROM generation_jobs WHERE id=$1', [parent.superseded_by_job_id]))
             .rows[0];
         if (parent.status === 'succeeded') return parent;
+        if (parent.last_error_code === 'JOB_ABANDONED') throw new AppError('JOB_ABANDONED', '这次创作已关闭，请开始新的创作', 409);
         if (!['failed', 'outcome_unknown'].includes(parent.status))
           throw new AppError('ACTIVE_JOB_EXISTS', '这件作品仍在创作', 409, false, { jobId: parent.id });
         if (parent.status === 'outcome_unknown' && !mode.ack)
@@ -167,16 +201,17 @@ export class JobService {
       ).rows[0];
       if (!source || source.role !== 'source_raw')
         throw new AppError('RESOURCE_NOT_FOUND', '可用的照片不存在', 404);
+      if (input.compositionRatio === '2:3' && style !== 'red-masthead')
+        throw new AppError('INVALID_INPUT', '此样式不支持该比例');
       await assertCanGenerate(tx, this.c, owner);
-      await tx.query('SELECT id FROM quota_lock WHERE id=1 FOR UPDATE');
-      const limits = (
-        await tx.query(
-          "SELECT count(*)::integer AS total,count(*) FILTER(WHERE owner_id=$1)::integer AS personal FROM generation_jobs WHERE requested_at>now()-interval '24 hours'",
+      if (!reusable && !reusableLocator) {
+        const limits = (await tx.query(
+          "SELECT count(*)::integer AS personal,min(requested_at)+interval '24 hours' AS retry_at FROM generation_jobs WHERE owner_id=$1 AND requested_at>now()-interval '24 hours' AND reused_result_asset_id IS NULL AND NOT EXISTS(SELECT 1 FROM generation_attempts a WHERE a.job_id=generation_jobs.id AND NOT a.generation_requested)",
           [owner],
-        )
-      ).rows[0];
-      if (limits.personal >= this.c.userDailyLimit || limits.total >= this.c.globalDailyLimit)
-        throw new AppError('RATE_LIMITED', '今天的创作额度已用完，请稍后再试', 429);
+        )).rows[0];
+        if (limits.personal >= this.c.userDailyLimit)
+          throw new AppError('USER_CREATION_LIMIT', '过去 24 小时的创作提交次数已用完', 429, false, { retryAt: iso(limits.retry_at) });
+      }
       const normalized =
         original?.normalized_source_asset_id ||
         (
@@ -207,11 +242,11 @@ export class JobService {
       // Keep a recoverable paid result; only a fresh request can adopt a new style.
       const size = (await tx.query('SELECT width,height FROM assets WHERE id=$1', [normalized])).rows[0];
       const upgradeLegacy = parent && !reusable && !reusableLocator &&
-        validGenerationConfig(original!.generation_config) && !isCurrentGenerationConfig(original!.generation_config);
+        validGenerationConfig(original!.generation_config) && (!isCurrentGenerationConfig(original!.generation_config) || original!.model !== this.c.seedreamModel);
       const gen = parent && !upgradeLegacy
         ? { ...original!.generation_config, seed }
         : original && isSeedreamConfig(original.generation_config)
-          ? refreshGenerationConfig(original.generation_config, seed, size)
+          ? refreshGenerationConfig(original.generation_config, seed, size, this.c.seedreamModel)
           : createGenerationConfig(style, this.c, seed, size);
       if (
         !validGenerationConfig(gen) ||
