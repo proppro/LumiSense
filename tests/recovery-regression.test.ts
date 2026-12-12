@@ -606,8 +606,8 @@ describe('mini-program audit: asynchronous page transitions', () => {
     });
     h.page.data.date = '2026-10-13';
     h.page.data.timeZone = 'UTC';
+    h.page._works = works(0, 40);
     h.page.setData({
-      works: works(0, 40),
       active: { id: 'work-30' },
       index: 30,
       total: 45,
@@ -630,7 +630,7 @@ describe('mini-program audit: asynchronous page transitions', () => {
       old.resolve({ works: works(40, 5), nextCursor: '' });
       await previous;
     }
-    expect(h.page.data.works).toHaveLength(40);
+    expect(h.page._works).toHaveLength(40);
     expect(h.page.data.paging).toBe(false);
   });
   it('R9: replaying a regenerate after an error reuses the identical painting-only request', async () => {
@@ -670,14 +670,14 @@ describe('mini-program audit: asynchronous page transitions', () => {
       return gate.promise;
     });
     h.page.data.nextCursor = 'next';
-    h.page.data.works = [];
+    h.page._works = [];
     const a = h.page.loadMore(),
       b = h.page.loadMore();
     expect(a).toBe(b);
     expect(calls).toBe(1);
     gate.resolve({ works: [{ id: 'work-A' }], nextCursor: '' });
     await Promise.all([a, b]);
-    expect(h.page.data.works).toHaveLength(1);
+    expect(h.page._works).toHaveLength(1);
   });
   it('R8: a cursor that does not advance produces a recoverable error', async () => {
     const h = await pageHarness('album', async (path: string) =>
@@ -746,7 +746,7 @@ describe('mini-program audit: asynchronous page transitions', () => {
     const h = await pageHarness('album', async () => {
       throw new Error('NETWORK_ERROR');
     });
-    h.page.data.works = [{ id: 'work-A' }, { id: 'work-B' }];
+    h.page._works = [{ id: 'work-A' }, { id: 'work-B' }];
     h.page.data.total = 3;
     h.page.data.nextCursor = 'more';
     h.page.activate(0);
@@ -759,7 +759,7 @@ describe('mini-program audit: asynchronous page transitions', () => {
   it('a turn onto the next page shows a placeholder and fills the work in when the page arrives', async () => {
     const gate = defer();
     const h = await pageHarness('album', async () => gate.promise);
-    h.page.data.works = [
+    h.page._works = [
       { id: 'work-A', compositeUrl: 'A.jpg' },
       { id: 'work-B', compositeUrl: 'B.jpg' },
     ];

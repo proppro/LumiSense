@@ -3,7 +3,7 @@ import { request, ApiClientError, imagePath, lanImagesEnabled } from '../../serv
 import { exportImage } from '../../services/export';
 import { preferences, toast, privacyHandlers } from '../../stores/state';
 import type { WorkDto, AlbumResponse, GroupResponse } from '../../../../../packages/contracts/src/index';
-// One card of the deck. Cards are keyed by work, so a card keeps its element (and its loaded
+// A visible work keeps the same slot, so a card keeps its element (and its loaded
 // picture) while it moves from under the stack to the front and back again.
 type Card = {
   key: string;
@@ -20,7 +20,8 @@ type Card = {
   fly: '' | 'out-left' | 'out-right' | 'land';
 };
 // How long a turned card flies out to the side, and then how long it takes to tuck in under.
-const OUT_MS = 300,
+const INITIAL_SLOTS = 6,
+  OUT_MS = 300,
   LAND_MS = 450;
 Page({
   ...privacyHandlers,
@@ -30,7 +31,6 @@ Page({
     timeZone: '',
     dateLabel: '',
     weekdayLabel: '',
-    works: [] as WorkDto[],
     active: null as WorkDto | null,
     index: 0,
     total: 0,
@@ -63,6 +63,8 @@ Page({
     preloadUrls: [] as string[],
     privacyRequested: false,
   },
+  // Only the active work and nearby images are needed by WXML.
+  _works: [] as WorkDto[],
   _epoch: 0,
   _failed: {} as Record<string, boolean>,
   _localImages: {} as Record<string, string>,
@@ -135,8 +137,9 @@ Page({
         `/api/v1/works?date=${this.data.date}&timeZone=${encodeURIComponent(this.data.timeZone)}`,
       );
       if (epoch !== this._epoch) return;
+      this._works = data.works.slice();
       this.setData({
-        works: data.works,
+        cards: [],
         total: data.total,
         nextCursor: data.nextCursor || '',
         dateLabel: data.dateLabel,
@@ -145,17 +148,18 @@ Page({
       });
       this.show(0);
       if (keepId) {
-        let i = this.data.works.findIndex((w) => w.id === keepId);
+        let i = this._works.findIndex((w) => w.id === keepId);
         const visited = new Set<string>();
         while (i < 0 && this.data.nextCursor) {
           const cursor = this.data.nextCursor,
-            count = this.data.works.length;
+            count = this._works.length;
           if (visited.has(cursor)) throw new ApiClientError('PAGING_STALLED', '卡册暂未整理完成，请重试');
           visited.add(cursor);
           await this.loadMore();
           if (epoch !== this._epoch) return;
-          i = this.data.works.findIndex((w) => w.id === keepId);
-          if (i < 0 && this.data.nextCursor === cursor && this.data.works.length === count)
+          const offset = this._works.slice(count).findIndex((w) => w.id === keepId);
+          if (offset >= 0) i = count + offset;
+          if (i < 0 && this.data.nextCursor === cursor && this._works.length === count)
             throw new ApiClientError('PAGING_STALLED', '卡册暂未整理完成，请重试');
         }
         if (i >= 0) this.activate(i);
@@ -180,9 +184,10 @@ Page({
           `/api/v1/works?date=${this.data.date}&timeZone=${encodeURIComponent(this.data.timeZone)}&cursor=${encodeURIComponent(cursor)}`,
         );
         if (epoch === this._epoch) {
-          this.setData({ works: [...this.data.works, ...data.works], nextCursor: data.nextCursor || '' });
+          this._works.push(...data.works);
+          this.setData({ nextCursor: data.nextCursor || '' });
           // A card that was waiting for this page gets its picture in place.
-          if (this.data.cards.some((c) => c.role !== 'hidden' && !c.ready && c.i < this.data.works.length))
+          if (this.data.cards.some((c) => c.role !== 'hidden' && !c.ready && c.i < this._works.length))
             this.deal();
         }
       } catch (e) {
@@ -202,10 +207,8 @@ Page({
   },
   // Lays the deck out around the front work: both neighbours wait under it with their pictures,
   // and cards that were just turned away keep flying until they have tucked in under the stack.
-  // Every work of the day keeps one card, in work order, for the whole visit; a turn only changes
-  // cards in place. Adding and removing the neighbours' cards around each turn made the view move
-  // card nodes, which cuts a card's animation short: the card thrown away skipped its flight and
-  // the deck stopped looping smoothly, mostly when turning left. Stacking comes from the role classes.
+  // Moving a keyed node cuts its flight short. Recycle only slots whose works are no
+  // longer visible or flying. Grow for overlapping fast turns, never reorder live slots.
   cardsFor(front: number): Card[] {
     const n = this.data.total,
       now = Date.now();
@@ -223,11 +226,24 @@ Page({
       const fly = age < OUT_MS ? (f.dir === 'left' ? 'out-left' : 'out-right') : 'land';
       at.set(i, { role: card?.role || 'gone', side: card?.side || '', fly });
     });
-    return Array.from({ length: n }, (_, i) => {
-      const place = at.get(i),
-        w = this.data.works[i];
-      if (!place) return { key: 'w' + i, i, url: '', title: '', ready: false, role: 'hidden', side: '', fly: '' };
-      return { key: 'w' + i, i, url: w ? this.cardUrl(w) : '', title: w?.styleName || '', ready: !!w, ...place };
+    if (!n) return [];
+    const previous = this.data.cards;
+    const size = Math.min(n, Math.max(INITIAL_SLOTS, previous.length, at.size));
+    const remaining = new Set(at.keys());
+    const slots = Array.from({ length: size }, (_, slot) => {
+      if (n <= INITIAL_SLOTS) return slot;
+      const i = previous[slot]?.i;
+      return i !== undefined && remaining.delete(i) ? i : undefined;
+    });
+    const incoming = remaining.values();
+    return slots.map((kept, slot): Card => {
+      const i = kept ?? incoming.next().value ?? -1;
+      const place = at.get(i);
+      const key = 'w' + slot;
+      if (!place)
+        return { key, i, url: '', title: '', ready: false, role: 'hidden', side: '', fly: '' };
+      const w = this._works[i];
+      return { key, i, url: w ? this.cardUrl(w) : '', title: w?.styleName || '', ready: !!w, ...place };
     });
   },
   cardUrl(work: WorkDto) {
@@ -239,7 +255,7 @@ Page({
     const front = this.data.index;
     const nearby = new Set([front, this.step(1, front), this.step(-1, front)]);
     for (const index of nearby) {
-      const work = this.data.works[index];
+      const work = this._works[index];
       if (!work || this._localImages[work.id] || this._localPending.has(work.id)) continue;
       this._localPending.add(work.id);
       void imagePath(work.compositeUrl, work.id + ':compositeUrl').then(path => {
@@ -275,7 +291,7 @@ Page({
   },
   // Shows work i at the front without turning the deck.
   show(i: number) {
-    const work = this.data.works[i];
+    const work = this._works[i];
     this.setData({
       index: i,
       active: work || (this.data.total ? this.data.active : null),
@@ -292,7 +308,7 @@ Page({
         new Set(
           [this.step(2, i), this.step(-2, i)]
             .filter(() => this.data.total > 3)
-            .map((n) => !lanImagesEnabled?.() ? this.data.works[n]?.compositeUrl : undefined)
+            .map((n) => !lanImagesEnabled?.() ? this._works[n]?.compositeUrl : undefined)
             .filter((u): u is string => !!u),
         ),
       ),
@@ -302,7 +318,7 @@ Page({
   },
   activate(i: number) {
     this.show(i);
-    if (i >= this.data.works.length - 3 && this.data.nextCursor) void this.loadMore().catch(toast);
+    if (i >= this._works.length - 3 && this.data.nextCursor) void this.loadMore().catch(toast);
   },
   // Turns the deck to work i: the front card flies out towards `dir` and tucks in under the stack
   // while the card that was waiting under it, picture already loaded, rises to the front.
@@ -320,12 +336,12 @@ Page({
   // Makes sure card i has been fetched, paging forward if the wrap reaches unloaded cards.
   async ensure(i: number) {
     const epoch = this._epoch;
-    while (epoch === this._epoch && i >= this.data.works.length && this.data.nextCursor) {
-      const count = this.data.works.length;
+    while (epoch === this._epoch && i >= this._works.length && this.data.nextCursor) {
+      const count = this._works.length;
       await this.loadMore();
-      if (this.data.works.length === count) break;
+      if (this._works.length === count) break;
     }
-    return epoch === this._epoch && i < this.data.works.length;
+    return epoch === this._epoch && i < this._works.length;
   },
   // Turns one card forwards (1) or backwards (-1). A card whose page is not fetched yet turns
   // anyway and shows its placeholder until the page arrives; if it cannot be fetched, the work
@@ -420,7 +436,7 @@ Page({
     await this.export('share');
   },
   async export(action: 'save' | 'share') {
-    if (this.data.busy || !this.data.active) return;
+    if (this.data.busy || this.data.waiting || !this.data.active) return;
     const id = this.data.active.id;
     this.setData({ busy: true });
     try {

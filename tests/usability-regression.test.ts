@@ -506,7 +506,7 @@ describe('daily use: interrupted creation and returning to pages', () => {
   ])('U13: distinguishes $name from a card flip', async ({ dx, dy, elapsed, expected }) => {
     vi.useFakeTimers();
     const h = miniHarness({ page: 'album' });
-    h.page.data.works = [{ id: 'work-A' }, { id: 'work-B' }];
+    h.page._works = [{ id: 'work-A' }, { id: 'work-B' }];
     h.page.data.total = 2;
     h.page.activate(0);
     h.page.touchStart({ touches: [{ clientX: 100, clientY: 100 }] });
@@ -518,7 +518,7 @@ describe('daily use: interrupted creation and returning to pages', () => {
   it('U13: the card under the deck shows the work a drag turns to, and a turned card tucks in under the stack', async () => {
     vi.useFakeTimers();
     const h = miniHarness({ page: 'album' });
-    h.page.data.works = ['A', 'B', 'C', 'D'].map((x) => ({ id: 'work-' + x, compositeUrl: x + '.jpg' }));
+    h.page._works = ['A', 'B', 'C', 'D'].map((x) => ({ id: 'work-' + x, compositeUrl: x + '.jpg' }));
     h.page.data.total = 4;
     h.page.activate(0);
     const card = (i: number) => h.page.data.cards.find((c: any) => c.i === i);
@@ -551,7 +551,7 @@ describe('daily use: interrupted creation and returning to pages', () => {
   it('U13: turning either way, across the wrap, never adds, removes or reorders cards', () => {
     vi.useFakeTimers();
     const h = miniHarness({ page: 'album' });
-    h.page.data.works = ['A', 'B', 'C', 'D', 'E', 'F'].map((x) => ({ id: 'work-' + x, compositeUrl: x + '.jpg' }));
+    h.page._works = ['A', 'B', 'C', 'D', 'E', 'F'].map((x) => ({ id: 'work-' + x, compositeUrl: x + '.jpg' }));
     h.page.data.total = 6;
     h.page.activate(0);
     const keys = () => h.page.data.cards.map((c: any) => c.key);
@@ -571,7 +571,7 @@ describe('daily use: interrupted creation and returning to pages', () => {
   });
   it('U13: a long drag gives way gently instead of stopping, and only the newest position is drawn', () => {
     const h = miniHarness({ page: 'album' });
-    h.page.data.works = [{ id: 'work-A' }, { id: 'work-B' }];
+    h.page._works = [{ id: 'work-A' }, { id: 'work-B' }];
     h.page.data.total = 2;
     h.page.activate(0);
     const drawn: number[] = [];
@@ -713,4 +713,63 @@ describe('WXML build checks', () => {
     );
     expect(() => validateWxml('<view>{{unfinished</view>')).toThrow('unclosed binding');
   });
+});
+
+it('keeps a renewed session when a late response reports the previous token expired', async () => {
+  const expiresAt = new Date(Date.now() + 3600000).toISOString();
+  const cache = new Map([['session', { token: 'old', expiresAt }]]);
+  const pending: any[] = [];
+  const h = miniHarness({ cache, wx: { request: (options: any) => pending.push(options) } });
+  const client = h.load('services/client.ts');
+  const first = client.request('/api/v1/works');
+  const second = client.request('/api/v1/works/groups');
+  await h.settle();
+  const expired = { statusCode: 401, data: { error: { code: 'SESSION_EXPIRED' } } };
+  pending[0].success(expired);
+  await h.settle();
+  expect(pending[2].url).toContain('/auth/dev');
+  pending[2].success({ statusCode: 200, data: { data: { token: 'fresh', expiresAt } } });
+  await h.settle();
+  pending[1].success(expired);
+  await h.settle();
+  expect(pending).toHaveLength(5);
+  for (const retry of pending.slice(3)) {
+    expect(retry.header.Authorization).toBe('Bearer fresh');
+    retry.success({ statusCode: 200, data: { data: true } });
+  }
+  await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+});
+
+it('retries the calendar after a network error and ignores a late calendar on manual month selection', async () => {
+  const late = deferred();
+  let calls = 0;
+  const groups: string[] = [];
+  const h = miniHarness({
+    page: 'works',
+    request: async (path: string) => {
+      if (path.includes('/calendar')) {
+        if (++calls === 1) throw new Error('offline');
+        if (calls === 2) return { month: '2026-10' };
+        return late.promise;
+      }
+      if (path.includes('/groups')) {
+        groups.push(path);
+        return { groups: [] };
+      }
+      return null;
+    },
+  });
+  const state = h.load('stores/state.ts');
+  state.currentMonth = () => '';
+  state.timeZone = () => 'UTC';
+  await h.page.onShow();
+  expect(h.page.data.error).toBe('offline');
+  await h.page.load();
+  expect(groups).toEqual(['/api/v1/works/groups?month=2026-10&timeZone=UTC']);
+  const old = h.page.onShow();
+  h.page.monthChange({ detail: { value: '2026-11' } });
+  late.resolve({ month: '2026-12' });
+  await old;
+  expect(h.page.data.month).toBe('2026-11');
+  expect(groups).toHaveLength(2);
 });

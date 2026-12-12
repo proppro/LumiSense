@@ -278,3 +278,34 @@ it('reconciles and refunds WeChat orders once using signed supplier data', async
   expect((await service.account(owner)).balance).toBe(0);
   expect((await service.ledger(owner)).entries.filter(entry => entry.kind === 'refund')).toHaveLength(1);
 });
+
+it('serves owner-scoped album assets and skips the redundant read of a fresh provider result', async () => {
+  const { owner, assets, jobs, input } = await fixture();
+  const job = await jobs.create(owner, id(), input);
+  const read = vi.spyOn(assets.store, 'get');
+  await new Worker(db, assets, successfulProvider).tick();
+  const work = new WorkService(db, assets);
+  const row = await work.get(owner, (await jobs.get(owner, job.id)).work_id);
+  const raw = (
+    await db.query(
+      'SELECT object_key FROM assets WHERE id=(SELECT derived_from_asset_id FROM assets WHERE id=$1)',
+      [row.painting_asset_id],
+    )
+  ).rows[0];
+  expect(read).not.toHaveBeenCalledWith(raw.object_key);
+  const detail = await work.dto(row, true);
+  expect(detail.paintingUrl).toBe(detail.compositeUrl);
+  const other = await fixture();
+  const foreign = await other.assets.save(other.owner, 'thumbnail', photo);
+  await db.query("UPDATE works SET thumbnail_asset_id=$1,created_at='2026-10-01T12:00Z' WHERE id=$2", [
+    foreign,
+    row.id,
+  ]);
+  await expect(work.album(owner, '2026-10-01', 'UTC', 20)).rejects.toMatchObject({
+    code: 'RESOURCE_NOT_FOUND',
+  });
+  await expect(work.groups(owner, '2026-10', 'UTC')).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
+  await expect(work.dto({ ...row, painting_asset_id: foreign }, true)).rejects.toMatchObject({
+    code: 'RESOURCE_NOT_FOUND',
+  });
+});

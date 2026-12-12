@@ -30,21 +30,44 @@ Page({
     zoneIndex: 0,
   },
   _epoch: 0,
+  _draw: 0,
   _anchorDate: '',
   _loadedPeriod: '',
   async onShow() {
     watchViewport(this, true);
     this.getTabBar?.()?.setData({ selected: 1 });
-    const tz = timeZone(),
-      saved = wx.getStorageSync('libraryView');
+    return this.openPeriod();
+  },
+  async openPeriod(reset = false): Promise<void> {
+    const epoch = ++this._epoch,
+      tz = timeZone(),
+      saved = reset ? undefined : wx.getStorageSync('libraryView');
     this.setData({ reduceMotion: preferences().reduceMotion });
     if (!tz) {
-      this._epoch++;
-      this.setData({ zoneRequired: true, loading: false, groups: [], visibleGroups: [] });
+      this.setData({
+        error: '',
+        month: '',
+        monthLabel: '',
+        timeZone: '',
+        zoneRequired: true,
+        loading: false,
+        groups: [],
+        visibleGroups: [],
+      });
       return;
     }
-    let month = saved?.timeZone === tz ? saved.month : currentMonth(tz);
+    const validMonth = (value: unknown) => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+    let month = saved?.timeZone === tz && validMonth(saved.month) ? saved.month : currentMonth(tz);
     if (!month) {
+      this.setData({
+        loading: true,
+        error: '',
+        timeZone: tz,
+        month: '',
+        monthLabel: '',
+        groups: [],
+        visibleGroups: [],
+      });
       try {
         month = (
           await request(
@@ -55,11 +78,13 @@ Page({
             false,
           )
         ).month;
+        if (!validMonth(month)) throw new Error('暂时无法获取月份，请重试');
       } catch (e) {
-        this.setData({ error: (e as Error).message, loading: false });
+        if (epoch === this._epoch) this.setData({ error: (e as Error).message, loading: false });
         return;
       }
     }
+    if (epoch !== this._epoch) return;
     this._anchorDate = saved?.month === month && saved.timeZone === tz ? saved.anchorDate || '' : '';
     this.setData({
       timeZone: tz,
@@ -68,9 +93,10 @@ Page({
       zoneRequired: false,
       groupPage: saved?.month === month && saved.timeZone === tz ? saved.groupPage || 0 : 0,
     });
-    void this.load();
+    await this.load();
   },
-  async load() {
+  async load(): Promise<void> {
+    if (!this.data.month || !this.data.timeZone) return this.openPeriod();
     const epoch = ++this._epoch,
       period = this.data.month + '/' + this.data.timeZone;
     this.setData({
@@ -96,7 +122,6 @@ Page({
         })),
       });
       this.paginate(this._anchorDate);
-
     } catch (e) {
       if (epoch === this._epoch) this.setData({ error: (e as Error).message });
     } finally {
@@ -110,7 +135,8 @@ Page({
       this.setData({ activeJobId: job?.id || '', failedJobId: '' });
       if (!job) {
         const failed = await request<JobDto | null>('/api/v1/generations/recent-failure');
-        if (epoch === this._epoch) this.setData({ failedJobId: failed?.status === 'failed' ? failed.id : '' });
+        if (epoch === this._epoch)
+          this.setData({ failedJobId: failed?.status === 'failed' ? failed.id : '' });
       }
     } catch {
       // The library remains usable if the creation service cannot report status.
@@ -120,6 +146,7 @@ Page({
     this.paginate(this.data.visibleGroups[0]?.dateKey);
   },
   paginate(anchor?: string) {
+    const draw = ++this._draw;
     const size = this.data.groupPageSize || 1,
       groups = this.data.groups;
     const total = Math.max(1, Math.ceil(groups.length / size));
@@ -129,12 +156,16 @@ Page({
     this.setData({ groupPage: page, groupPages: total, visibleGroups: visible });
     if (lanImagesEnabled?.()) {
       const epoch = this._epoch;
-      void Promise.all(visible.map(async group => ({
-        ...group,
-        coverWork: { ...group.coverWork,
-          thumbnailUrl: await imagePath(group.coverWork.thumbnailUrl, group.coverWork.id + ':thumbnailUrl') },
-      }))).then(result => {
-        if (epoch === this._epoch && page === this.data.groupPage) this.setData({ visibleGroups: result });
+      void Promise.all(
+        visible.map(async (group) => ({
+          ...group,
+          coverWork: {
+            ...group.coverWork,
+            thumbnailUrl: await imagePath(group.coverWork.thumbnailUrl, group.coverWork.id + ':thumbnailUrl'),
+          },
+        })),
+      ).then((result) => {
+        if (epoch === this._epoch && draw === this._draw) this.setData({ visibleGroups: result });
       });
     }
   },
@@ -164,6 +195,7 @@ Page({
     this._epoch++;
   },
   remember(anchor?: string) {
+    if (!this.data.month || !this.data.timeZone) return;
     if (anchor) this._anchorDate = anchor;
     else this._anchorDate = this.data.visibleGroups[0]?.dateKey || '';
     wx.setStorageSync('libraryView', {
@@ -197,38 +229,15 @@ Page({
     wx.switchTab({ url: '/pages/inspiration/index' });
   },
   resume() {
-    wx.navigateTo({ url: '/pages/generating/index?jobId=' + (this.data.activeJobId || this.data.failedJobId) });
+    wx.navigateTo({
+      url: '/pages/generating/index?jobId=' + (this.data.activeJobId || this.data.failedJobId),
+    });
   },
   async chooseZone(e: any) {
     const i = Number(e.detail.value),
       tz = TIME_ZONES[i];
     savePreferences({ timeZone: tz, autoTimeZone: false });
-    let month = currentMonth(tz);
-    if (!month) {
-      try {
-        month = (
-          await request(
-            '/api/v1/calendar?timeZone=' + encodeURIComponent(tz),
-            'GET',
-            undefined,
-            undefined,
-            false,
-          )
-        ).month;
-      } catch (e) {
-        this.setData({ error: (e as Error).message });
-        return;
-      }
-    }
-    this._anchorDate = '';
-    this.setData({
-      zoneIndex: i,
-      timeZone: tz,
-      zoneRequired: false,
-      month,
-      monthLabel: month.replace('-', '年') + '月',
-      groupPage: 0,
-    });
-    void this.load();
+    this.setData({ zoneIndex: i });
+    await this.openPeriod(true);
   },
 });

@@ -88,8 +88,9 @@ export async function request<T = any>(
       ...(key ? { 'Idempotency-Key': key } : {}),
     });
   } catch (e) {
-    if (e instanceof ApiClientError && e.code === 'SESSION_EXPIRED' && !retried) {
-      wx.removeStorageSync('session');
+    if (e instanceof ApiClientError && e.code === 'SESSION_EXPIRED' && authenticated && !retried) {
+      // A concurrent request may have already refreshed this expired token.
+      if (wx.getStorageSync('session')?.token === token) wx.removeStorageSync('session');
       return request(path, method, data, key, authenticated, true);
     }
     throw e;

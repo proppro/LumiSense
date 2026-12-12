@@ -8,7 +8,31 @@ export class WorkService {
     public db: Database,
     public assets: AssetService,
   ) {}
+  // Resolve metadata in the same snapshot as the page. Sign only after releasing the connection.
+  private async pageAssets(tx: Sql, owner: string, works: Row[], detail = false) {
+    const ids = new Set<string>();
+    for (const w of works) {
+      ids.add(w.thumbnail_asset_id);
+      ids.add(w.composite_asset_id);
+      if (detail) ids.add(w.painting_asset_id);
+    }
+    const assets = new Map<string, Row>();
+    if (!ids.size) return assets;
+    const { rows } = await tx.query(
+      `SELECT id,object_key,state FROM assets
+       WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND deleted_at IS NULL AND state<>'deleting'`,
+      [owner, [...ids]],
+    );
+    for (const row of rows) assets.set(row.id, row);
+    if (assets.size !== ids.size) throw new AppError('RESOURCE_NOT_FOUND', '作品资源不存在', 404);
+    return assets;
+  }
   async dto(w: Row, detail = false): Promise<WorkDto> {
+    return this.formatWork(w, await this.pageAssets(this.db, w.owner_id, [w], detail), detail);
+  }
+  private async formatWork(w: Row, assets: Map<string, Row>, detail = false): Promise<WorkDto> {
+    const compositeUrl = await this.assets.url(assets.get(w.composite_asset_id)!);
+
     return {
       id: w.id,
       styleId: w.style_id,
@@ -17,9 +41,16 @@ export class WorkService {
       createdAt: iso(w.created_at),
       sourceAssetId: w.source_asset_id,
       preferredExportVariant: 'painting',
-      thumbnailUrl: await this.assets.url(await this.assets.get(w.thumbnail_asset_id)),
-      compositeUrl: await this.assets.url(await this.assets.get(w.composite_asset_id)),
-      ...(detail ? { paintingUrl: await this.assets.url(await this.assets.get(w.painting_asset_id)) } : {}),
+      thumbnailUrl: await this.assets.url(assets.get(w.thumbnail_asset_id)!),
+      compositeUrl,
+      ...(detail
+        ? {
+            paintingUrl:
+              w.painting_asset_id === w.composite_asset_id
+                ? compositeUrl
+                : await this.assets.url(assets.get(w.painting_asset_id)!),
+          }
+        : {}),
     };
   }
   async get(owner: string, workId: string, includeDeleted = false) {
@@ -43,7 +74,7 @@ export class WorkService {
           [owner, bounds.start, bounds.end, tz],
         )
       ).rows;
-      return { revision, rows };
+      return { revision, rows, assets: await this.pageAssets(tx, owner, rows) };
     }, true);
     return {
       month,
@@ -55,7 +86,7 @@ export class WorkService {
           dateKey: w.date_key,
           ...dateLabels(w.date_key, tz),
           count: w.count,
-          coverWork: await this.dto(w),
+          coverWork: await this.formatWork(w, snapshot.assets),
         })),
       ),
     };
@@ -97,10 +128,16 @@ export class WorkService {
           p,
         )
       ).rows;
-      return { revision, total, rows };
+      const page = rows.slice(0, limit);
+      return {
+        revision,
+        total,
+        rows: page,
+        more: rows.length > limit,
+        assets: await this.pageAssets(tx, owner, page),
+      };
     }, true);
-    const more = result.rows.length > limit;
-    const rows = result.rows.slice(0, limit);
+    const { more, rows } = result;
     const last = rows.at(-1);
     return {
       date,
@@ -115,7 +152,7 @@ export class WorkService {
               this.assets.c.signingSecret,
             )
           : null,
-      works: await Promise.all(rows.map((w) => this.dto(w))),
+      works: await Promise.all(rows.map((w) => this.formatWork(w, result.assets))),
       ...dateLabels(date, tz),
     };
   }

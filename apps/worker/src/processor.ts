@@ -242,7 +242,7 @@ export class Worker {
           [job.id, referenceId, job.lease_version],
         );
       }
-      const url = await this.assets.providerUrl(await this.assets.get(referenceId), 600);
+      const url = await this.assets.providerUrl(await this.assets.get(referenceId, job.owner_id), 600);
       await this.stage(job, 'generating');
       attempt = await this.db.transaction(async (tx) => {
         const current = (await tx.query('SELECT * FROM generation_jobs WHERE id=$1 FOR UPDATE', [job.id]))
@@ -287,6 +287,7 @@ export class Worker {
       );
       attempt = (await this.db.query('SELECT * FROM generation_attempts WHERE id=$1', [attempt.id])).rows[0];
     }
+    let freshResult: Buffer | undefined;
     if (!resultId) {
       await this.stage(job, 'persisting');
       if (!attempt?.result_locator_encrypted || new Date(attempt.result_expires_at).getTime() < Date.now())
@@ -294,9 +295,9 @@ export class Worker {
       const image = await this.provider.download({
         imageUrl: decryptLocator(attempt.result_locator_encrypted, this.assets.c.encryptionSecret),
       });
-      const data = await validateGenerated(image);
+      freshResult = await validateGenerated(image);
       await this.fence(job);
-      resultId = await this.assets.save(job.owner_id, 'provider_raw', data);
+      resultId = await this.assets.save(job.owner_id, 'provider_raw', freshResult);
       await this.db.query(
         "UPDATE generation_attempts SET result_asset_id=$2,state='persisted',result_locator_encrypted=NULL WHERE id=$1",
         [attempt.id, resultId],
@@ -305,7 +306,8 @@ export class Worker {
     await this.stage(job, 'composing');
     const [source, generated] = await Promise.all([
       this.assets.read(job.normalized_source_asset_id, job.owner_id),
-      this.assets.read(resultId, job.owner_id),
+      // Recovery still reads the persisted image. A new result is already in memory.
+      freshResult ?? this.assets.read(resultId, job.owner_id),
     ]);
     // Works are painting-only now; the composite column simply points at the painting.
     const output = await finishPainting(
